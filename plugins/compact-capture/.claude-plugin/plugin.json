@@ -1,0 +1,28 @@
+{
+  "name": "compact-capture",
+  "version": "0.1.0",
+  "description": "Saves the summary produced by /compact (and auto-compact) to a file in the project, with the trigger and token counts",
+  "author": {
+    "name": "Krzysztof Maziarz"
+  },
+  "keywords": [
+    "compact",
+    "context",
+    "summary",
+    "hooks"
+  ],
+  "userConfig": {
+    "enabled": {
+      "type": "boolean",
+      "title": "Capture compact summaries",
+      "description": "After each compaction, save the summary to a file in the project",
+      "default": true
+    },
+    "dir": {
+      "type": "string",
+      "title": "Output directory",
+      "description": "Where summaries are saved, relative to the project directory (or an absolute path). A .gitignore that excludes everything is created there",
+      "default": ".claude/compact-summaries"
+    }
+  }
+}

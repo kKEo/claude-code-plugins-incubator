@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# compact-capture: save the summary produced by /compact (or auto-compact) to a file.
+#
+# Runs on SessionStart with the "compact" matcher. Reads the hook input from stdin, finds the
+# newest compact summary in the session transcript and writes it, with front matter, to
+# <project>/<dir>/<session-id>/. Prints nothing and always exits 0 (fails open).
+
+set -uo pipefail
+
+# --- configuration ---------------------------------------------------------------------------
+enabled="${CLAUDE_PLUGIN_OPTION_ENABLED:-true}"
+[ "$enabled" = "false" ] && exit 0
+command -v jq >/dev/null 2>&1 || exit 0
+
+rel_dir="${CLAUDE_PLUGIN_OPTION_DIR:-.claude/compact-summaries}"
+[ -n "$rel_dir" ] || rel_dir=".claude/compact-summaries"
+
+# --- hook input ------------------------------------------------------------------------------
+input="$(cat)"
+transcript="$(printf '%s' "$input" | jq -r '.transcript_path // empty' 2>/dev/null)" || exit 0
+session_id="$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)" || exit 0
+cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)" || exit 0
+
+[ -n "$transcript" ] && [ -f "$transcript" ] || exit 0
+[ -n "$session_id" ] || exit 0
+# Keep the session id safe to use as a directory name.
+session_id="$(printf '%s' "$session_id" | tr -c 'A-Za-z0-9_-' '_')"
+
+project="${CLAUDE_PROJECT_DIR:-$cwd}"
+[ -n "$project" ] || exit 0
+case "$rel_dir" in
+  /*) base="$rel_dir" ;;
+  *)  base="$project/$rel_dir" ;;
+esac
+out_dir="$base/$session_id"
+
+# --- find the newest summary that has not been captured yet ----------------------------------
+# The summary line may not be flushed to the transcript when the hook fires, so retry briefly.
+summary_line=""
+uuid=""
+for _ in 1 2 3 4 5; do
+  line="$(grep -F 'isCompactSummary' "$transcript" 2>/dev/null \
+    | jq -c 'select(.isCompactSummary == true)' 2>/dev/null | tail -n 1)"
+  if [ -n "$line" ]; then
+    candidate="$(printf '%s' "$line" | jq -r '.uuid // empty' 2>/dev/null)"
+    safe="$(printf '%s' "$candidate" | tr -c 'A-Za-z0-9_-' '_')"
+    if [ -n "$safe" ] && ! compgen -G "$out_dir/*-$safe.md" >/dev/null 2>&1; then
+      summary_line="$line"
+      uuid="$safe"
+      break
+    fi
+  fi
+  sleep 0.2
+done
+[ -n "$summary_line" ] || exit 0
+
+# --- gather metadata from the compact_boundary line ------------------------------------------
+parent="$(printf '%s' "$summary_line" | jq -r '.parentUuid // empty')"
+boundary=""
+if [ -n "$parent" ]; then
+  boundary="$(grep -F 'compact_boundary' "$transcript" 2>/dev/null \
+    | jq -c --arg p "$parent" 'select(.uuid == $p)' 2>/dev/null | tail -n 1)"
+fi
+
+meta() { # meta <jq-path-expression> : value from the boundary line, "unknown" when missing
+  local v=""
+  [ -n "$boundary" ] && v="$(printf '%s' "$boundary" | jq -r "$1 // empty" 2>/dev/null)"
+  printf '%s' "${v:-unknown}"
+}
+trigger="$(meta '.compactMetadata.trigger' | tr -c 'A-Za-z0-9_-' '_')"
+pre_tokens="$(meta '.compactMetadata.preTokens')"
+post_tokens="$(meta '.compactMetadata.postTokens')"
+timestamp="$(printf '%s' "$summary_line" | jq -r '.timestamp // empty')"
+[ -n "$timestamp" ] || timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+file_ts="$(printf '%s' "$timestamp" | tr -c 'A-Za-z0-9' '-' | sed 's/-*$//')"
+
+# --- write the file --------------------------------------------------------------------------
+mkdir -p "$out_dir" 2>/dev/null || exit 0
+# Summaries may contain private code and conversation text: never let git pick them up.
+[ -e "$base/.gitignore" ] || printf '*\n' > "$base/.gitignore" 2>/dev/null
+
+tmp="$(mktemp "$out_dir/.tmp.XXXXXX" 2>/dev/null)" || exit 0
+{
+  printf -- '---\n'
+  printf 'session_id: %s\n' "$session_id"
+  printf 'trigger: %s\n' "$trigger"
+  printf 'pre_tokens: %s\n' "$pre_tokens"
+  printf 'post_tokens: %s\n' "$post_tokens"
+  printf 'timestamp: %s\n' "$timestamp"
+  printf 'uuid: %s\n' "$uuid"
+  printf -- '---\n\n'
+  printf '%s' "$summary_line" | jq -r '
+    .message.content
+    | if type == "string" then .
+      else map(.text? // empty) | join("\n") end'
+} > "$tmp" 2>/dev/null || { rm -f "$tmp"; exit 0; }
+
+mv "$tmp" "$out_dir/${file_ts}-${trigger}-${uuid}.md" 2>/dev/null || rm -f "$tmp"
+exit 0

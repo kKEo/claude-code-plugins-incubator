@@ -37,6 +37,12 @@
       "category": "Development"
     },
     {
+      "name": "compact-capture",
+      "description": "Saves the summary produced by /compact (and auto-compact) to a file in the project, with the trigger and token counts",
+      "source": "./plugins/compact-capture",
+      "category": "Development"
+    },
+    {
       "name": "rigorous-review",
       "description": "A strict, pre-merge code review skill that hunts for logic bugs, concurrency issues, security holes, performance traps and over-engineering, and reports each with a minimal fix",
       "source": "./plugins/rigorous-review",
