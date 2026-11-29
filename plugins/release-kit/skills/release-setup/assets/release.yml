@@ -1,0 +1,131 @@
+name: Release
+
+# Two ways to release:
+#   • Actions › Release › Run workflow (or `make release`), with a version such as 0.2.0: builds and tests
+#     the commit the run was started on with that version, and only then commits the version to the
+#     branch, tags v0.2.0 and publishes the release. A run that fails before that point leaves no commit
+#     and no tag, so the version stays free.
+#   • Push a tag such as v0.2.0 yourself: the same build and publish, without a version commit. When the
+#     version in the code differs from the tag, the run warns and the code is left as it is.
+#
+# ADAPT: NAME (the archive's name), scripts/ (where version.sh and the build script are), the runner,
+# the toolchain setup, and the `Build, test and package` step. Everything else is independent of the
+# language. The tag prefix `v` and the branch must agree with .release.toml.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without the v (e.g. 0.2.0, or 0.2.0-rc.1 for a pre-release)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+# One release at a time; a second one waits instead of cancelling the first halfway through publishing.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-latest            # ADAPT
+    timeout-minutes: 45
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      # The commit the run was started on (a manual release) or the pushed tag: never a newer branch head.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # ADAPT: set up the toolchain here (setup-node, setup-go, rust-toolchain, ...).
+
+      - name: Decide the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            version="$INPUT_VERSION"
+            if [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+              echo "::error::start the release on $DEFAULT_BRANCH, not on $GITHUB_REF_NAME"; exit 1
+            fi
+          else
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          if ! scripts/version.sh valid "$version"; then
+            echo "::error::'$version' is not a version such as 0.2.0 or 0.2.0-rc.1"; exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null 2>&1; then
+            # Taken, unless this is a re-run of a release that failed after tagging: then the tag sits on
+            # this commit or on the version commit made from it, and the run finishes that release.
+            git fetch --quiet origin "refs/tags/v$version:refs/tags/v$version"
+            head="$(git rev-parse HEAD)"
+            if [ "$(git rev-parse "v$version^{commit}")" = "$head" ] || [ "$(git rev-parse "v$version^{commit}^")" = "$head" ]; then
+              echo "::notice::v$version was tagged by an earlier attempt of this release; finishing it"
+              echo "tagged=1" >> "$GITHUB_OUTPUT"
+            else
+              echo "::error::tag v$version already exists"; exit 1
+            fi
+          fi
+          code="$(scripts/version.sh get)"
+          scripts/version.sh set "$version"
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$code" != "$version" ]; then
+            echo "::warning::the version in the code is $code; building $version from the tag. Run the Release workflow instead of pushing tags to keep the code in step."
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      # ADAPT: run the tests and leave dist/NAME-$VERSION.tar.gz. Show the full output when something
+      # fails: a log cut down to its last line hides the reason.
+      - name: Build, test and package
+        run: scripts/package.sh
+
+      # ADAPT: ask the built artefact for its version, so a build that ignored the version file is caught.
+      - name: Check that the built version is the one to release
+        run: |
+          built="$(dist/NAME-$VERSION/bin/NAME --version)"
+          if [ "$built" != "$VERSION" ]; then
+            echo "::error::the build reports $built, the release is $TAG; see scripts/version.sh"; exit 1
+          fi
+
+      # Only now, with the build and the tests behind, does the version reach the branch and get its tag.
+      - name: Commit the version and tag
+        if: github.event_name == 'workflow_dispatch' && steps.version.outputs.tagged != '1'
+        run: |
+          file="$(scripts/version.sh file)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Only the version file: a build may have touched lock files that must not ride along.
+          if ! git diff --quiet -- "$file"; then
+            git commit -m "Release $TAG" -- "$file"
+          fi
+          git tag -a "$TAG" -m "NAME $VERSION"
+          if ! git push --atomic origin "HEAD:refs/heads/$GITHUB_REF_NAME" "$TAG"; then
+            echo "::error::could not push the version commit and $TAG: $GITHUB_REF_NAME has moved since this release was started, or the tag was taken meanwhile. Nothing was released; start the release again."
+            exit 1
+          fi
+
+      # Keep this step's name in step with `required_steps` in .release.toml.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          shasum -a 256 "NAME-$VERSION.tar.gz" > "NAME-$VERSION.tar.gz.sha256"
+          assets=("NAME-$VERSION.tar.gz" "NAME-$VERSION.tar.gz.sha256")
+          # A release made by hand for this tag keeps its title and notes; only the files are added.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::notice::release $TAG already exists; uploading the files to it"
+            gh release upload "$TAG" "${assets[@]}" --clobber
+            exit 0
+          fi
+          flags=()
+          [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
+          gh release create "$TAG" "${assets[@]}" --verify-tag --title "NAME $VERSION" --generate-notes "${flags[@]}"

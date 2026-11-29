@@ -1,0 +1,9 @@
+{
+  "name": "release-kit",
+  "version": "0.1.0",
+  "description": "Set up, run, verify and audit releases made by GitHub Actions: one-command releases that tag only after the build passed, an end-to-end check of what was published (files, checksums, version, workflow, Homebrew tap), Homebrew distribution with bottles, and a review checklist for an existing release process",
+  "author": {
+    "name": "Krzysztof Maziarz"
+  },
+  "keywords": ["release", "versioning", "github-actions", "homebrew", "notarization", "verification", "ci"]
+}

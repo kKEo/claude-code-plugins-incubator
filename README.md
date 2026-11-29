@@ -26,7 +26,7 @@ The landing page is `docs/guide/index.html`; `docs/README.md` indexes everything
 /reload-plugins
 ```
 
-Replace the plugin name with `frontend-scaffold`, `feature-dev-documentalist`, `gitbook-docs`, `implementation-spec`, `instances-monitor`, `memors-hooks`, `plan-progress`, `prompt-coach`, `rigorous-review`, `session-cost` or `session-cost-installer` as needed.
+Replace the plugin name with `frontend-scaffold`, `feature-dev-documentalist`, `gitbook-docs`, `implementation-spec`, `instances-monitor`, `memors-hooks`, `plan-progress`, `prompt-coach`, `release-kit`, `rigorous-review`, `session-cost` or `session-cost-installer` as needed.
 
 `gitbook-docs` was named `gitbook-docs-validator` up to version 0.5.1. To move, uninstall the old name and install the new one; see [its README](plugins/gitbook-docs/README.md#moving-from-gitbook-docs-validator).
 

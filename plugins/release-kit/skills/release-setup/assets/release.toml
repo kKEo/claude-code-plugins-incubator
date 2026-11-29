@@ -1,0 +1,32 @@
+# How this project is released. Read by releases.sh, version.sh and verify_release.py.
+# {version} stands for the version, {name} for the name, {tag} for the tag.
+name = "NAME"
+branch = "main"
+tag_prefix = "v"
+
+# Where the version sits in the code: the file, and the text around the version on its line.
+# Cargo.toml:    'version = "{version}"'        package.json:  '"version": "{version}"'
+# pyproject:     'version = "{version}"'        Swift, Go:     'let version = "{version}"', 'const Version = "{version}"'
+# A VERSION file that holds only the version: leave version_pattern out.
+version_file = "VERSION"
+version_pattern = '{version}'
+
+ci_workflow = "ci.yml"             # "" when there is no CI workflow to wait for
+release_workflow = "release.yml"
+
+[release]
+archive = "NAME-{version}.tar.gz"
+checksum = "NAME-{version}.tar.gz.sha256"
+archive_contains = ["NAME-{version}/bin/NAME"]
+required_steps = ["Publish"]
+
+# [homebrew]                        # see the homebrew-tap skill
+# tap = "OWNER/homebrew-tap"
+# formula = "NAME"
+# source = "packaging/NAME.rb"
+# bottles = true
+# bottle_tag = "arm64_sonoma"
+# binaries = ["NAME"]
+# version_binary = "NAME"
+# job = "Homebrew"
+# publish_step = "Push the formula"

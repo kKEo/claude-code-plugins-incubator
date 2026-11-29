@@ -71,6 +71,12 @@
       "description": "A pane beside the chat listing every Claude Code instance running on this machine, with status, project, CPU, memory and uptime",
       "source": "./plugins/instances-monitor",
       "category": "Development"
+    },
+    {
+      "name": "release-kit",
+      "description": "Set up, run, verify and audit releases made by GitHub Actions: one-command releases that tag only after the build passed, an end-to-end check of what was published (files, checksums, version, workflow, Homebrew tap), Homebrew distribution with bottles, and a review checklist for an existing release process",
+      "source": "./plugins/release-kit",
+      "category": "Development"
     }
   ]
 }

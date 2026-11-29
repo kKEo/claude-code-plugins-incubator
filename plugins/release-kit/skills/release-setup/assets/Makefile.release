@@ -1,0 +1,24 @@
+# Releases run on GitHub Actions (.github/workflows/release.yml); settings are in .release.toml.
+# Options for release: VERSION=x.y.z, or BUMP=patch|minor|major (default patch) to take the next one;
+# WATCH=0 returns without waiting, DRY_RUN=1 only runs the checks, YES=1 skips the confirmation,
+# CI=0 releases a commit without a green CI run.
+# ADAPT: scripts/ is where releases.sh, version.sh and verify_release.py were copied.
+.PHONY: releases last-release next-version check release verify-release
+
+releases: ## List every released version, newest first
+	@scripts/releases.sh list
+
+last-release: ## Show the latest published release
+	@scripts/releases.sh last
+
+next-version: ## Show the version the next release would get (BUMP=patch|minor|major)
+	@scripts/releases.sh next "$(BUMP)"
+
+check: ## Check that VERSION is not tagged or released yet
+	@scripts/releases.sh check "$(VERSION)"
+
+release: ## Start a release: VERSION=x.y.z, or the next version by BUMP (default patch)
+	@scripts/releases.sh start "$(VERSION)"
+
+verify-release: ## Check a published release end to end (VERSION=x.y.z, default latest)
+	@scripts/releases.sh verify "$(VERSION)"
