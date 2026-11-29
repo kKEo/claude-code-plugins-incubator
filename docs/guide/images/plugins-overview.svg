@@ -1,15 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 866" width="920" height="866" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 1098" width="920" height="1098" role="img" aria-labelledby="t d">
 <title id="t">Plugins in the km-plugin-registry marketplace, grouped by type</title>
-<desc id="d">Five skill and agent plugins: frontend-scaffold, feature-dev-documentalist, gitbook-docs, implementation-spec and rigorous-review. Three mods: plan-progress, session-cost and prompt-coach. One hooks plugin: memors-hooks. Each plugin links to its description.</desc>
+<desc id="d">Seven skill and agent plugins: frontend-scaffold, feature-dev-documentalist, gitbook-docs, implementation-spec, release-kit, session-cost-installer and rigorous-review. Four mods: plan-progress, session-cost, prompt-coach and instances-monitor. One hooks plugin: memors-hooks. Each plugin links to its description.</desc>
 <style>:root{--bg:#ffffff;--card:#f6f7f9;--line:#dfe3e8;--fg:#1b2130;--muted:#566074;--faint:#8b94a5;--accent:#2f5bd6;--soft:#eaf0ff}@media (prefers-color-scheme:dark){:root{--bg:#161a22;--card:#1d222c;--line:#2f3644;--fg:#e7eaf0;--muted:#a3acbc;--faint:#737d90;--accent:#86a8ff;--soft:#222c45}}text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}.panel{fill:var(--bg);stroke:var(--line)}.card{fill:var(--card);stroke:var(--line)}.tile{fill:var(--bg);stroke:var(--line)}.rule{stroke:var(--line);fill:none}.ic{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.arrow{fill:none;stroke:var(--faint);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.fg{fill:var(--fg)}.muted{fill:var(--muted)}.faint{fill:var(--faint)}.accent{fill:var(--accent)}.onaccent{fill:var(--bg)}.soft{fill:var(--soft)}.dot{fill:var(--accent)}.ring{fill:var(--bg);stroke:var(--faint);stroke-width:1.2}.b{font-weight:700}.sb{font-weight:600}.caps{font-weight:700;letter-spacing:1.3px}a{cursor:pointer}a:hover .card,a:focus .card{stroke:var(--accent)}a:hover .arrow,a:focus .arrow{stroke:var(--accent)}a:hover .name,a:focus .name{fill:var(--accent)}a:focus{outline:none}</style>
-<rect class="panel" x=".5" y=".5" width="919" height="865" rx="14"/>
+<rect class="panel" x=".5" y=".5" width="919" height="1097" rx="14"/>
 <rect class="dot" x="32" y="28" width="44" height="44" rx="11"/>
 <path class="onaccent" d="M54 37l3.1 9.9 9.9 3.1-9.9 3.1-3.1 9.9-3.1-9.9-9.9-3.1 9.9-3.1z"/>
 <text x="92" y="48" class="fg b" font-size="22">kKEo's Claude Code plugins</text>
-<text x="92" y="69" class="muted mono" font-size="12.5">km-plugin-registry · nine plugins, three kinds</text>
-<text x="678" y="54" class="fg b" font-size="24" text-anchor="middle">5</text>
+<text x="92" y="69" class="muted mono" font-size="12.5">km-plugin-registry · twelve plugins, three kinds</text>
+<text x="678" y="54" class="fg b" font-size="24" text-anchor="middle">7</text>
 <text x="678" y="71" class="faint caps" font-size="10" text-anchor="middle">SKILLS</text>
-<text x="762" y="54" class="fg b" font-size="24" text-anchor="middle">3</text>
+<text x="762" y="54" class="fg b" font-size="24" text-anchor="middle">4</text>
 <text x="762" y="71" class="faint caps" font-size="10" text-anchor="middle">MODS</text>
 <text x="846" y="54" class="fg b" font-size="24" text-anchor="middle">1</text>
 <text x="846" y="71" class="faint caps" font-size="10" text-anchor="middle">HOOKS</text>
@@ -17,7 +17,7 @@
 <path class="rule" d="M804 32v36"/>
 <path class="rule" d="M32 96H888"/>
 <g transform="translate(32 115) scale(0.6667)"><path class="ic" d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3-2.3 7.2-2.3-7.2-7.2-2.3 7.2-2.3z"/></g>
-<text x="56" y="128" class="fg caps" font-size="11.5">SKILLS &amp; AGENTS<tspan class="faint" dx="8">5</tspan></text>
+<text x="56" y="128" class="fg caps" font-size="11.5">SKILLS &amp; AGENTS<tspan class="faint" dx="8">7</tspan></text>
 <text x="888" y="128" class="faint" font-size="12" text-anchor="end">you ask, Claude follows a packaged workflow</text>
 <a href="../user/plugins/frontend-scaffold.html" target="_top"><title>frontend-scaffold: open the description</title>
 <rect class="card" x="32" y="144" width="420" height="108" rx="10"/>
@@ -52,10 +52,10 @@
 <rect class="tile" x="48" y="284" width="36" height="36" rx="8"/>
 <g transform="translate(54 290)"><path class="ic" d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3-2.3 7.2-2.3-7.2-7.2-2.3 7.2-2.3z"/></g>
 <text x="98" y="299" class="fg b mono name" font-size="15">gitbook-docs</text>
-<text x="98" y="319" class="muted" font-size="12.5">Checks a documentation folder against</text>
-<text x="98" y="336" class="muted" font-size="12.5">the three-book layout.</text>
+<text x="98" y="319" class="muted" font-size="12.5">Checks and writes documentation in</text>
+<text x="98" y="336" class="muted" font-size="12.5">a layout of one book per reader.</text>
 <rect class="tile" x="98" y="342" width="60" height="20" rx="10"/>
-<text x="128" y="356" class="muted sb" font-size="11" text-anchor="middle">1 skill</text>
+<text x="128" y="356" class="muted sb" font-size="11" text-anchor="middle">3 skills</text>
 <path class="arrow" d="M425 289l5 5-5 5"/>
 </a>
 <a href="../user/plugins/implementation-spec.html" target="_top"><title>implementation-spec: open the description</title>
@@ -71,79 +71,112 @@
 <text x="633" y="356" class="muted sb" font-size="11" text-anchor="middle">2 agents</text>
 <path class="arrow" d="M861 289l5 5-5 5"/>
 </a>
-<a href="../user/plugins/rigorous-review.html" target="_top"><title>rigorous-review: open the description</title>
-<rect class="card" x="32" y="392" width="856" height="72" rx="10"/>
+<a href="../user/plugins/release-kit.html" target="_top"><title>release-kit: open the description</title>
+<rect class="card" x="32" y="392" width="420" height="108" rx="10"/>
 <rect class="tile" x="48" y="408" width="36" height="36" rx="8"/>
 <g transform="translate(54 414)"><path class="ic" d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3-2.3 7.2-2.3-7.2-7.2-2.3 7.2-2.3z"/></g>
-<text x="98" y="423" class="fg b mono name" font-size="15">rigorous-review</text>
-<text x="98" y="443" class="muted" font-size="12.5">A strict pre-merge review of a diff, branch or PR: bugs, security, performance, over-engineering.</text>
-<rect class="tile" x="784" y="409" width="60" height="20" rx="10"/>
-<text x="814" y="423" class="muted sb" font-size="11" text-anchor="middle">1 skill</text>
+<text x="98" y="423" class="fg b mono name" font-size="15">release-kit</text>
+<text x="98" y="443" class="muted" font-size="12.5">Sets up, runs, verifies and audits releases</text>
+<text x="98" y="460" class="muted" font-size="12.5">made by GitHub Actions.</text>
+<rect class="tile" x="98" y="466" width="60" height="20" rx="10"/>
+<text x="128" y="480" class="muted sb" font-size="11" text-anchor="middle">5 skills</text>
+<path class="arrow" d="M425 413l5 5-5 5"/>
+</a>
+<a href="../user/plugins/session-cost-installer.html" target="_top"><title>session-cost-installer: open the description</title>
+<rect class="card" x="468" y="392" width="420" height="108" rx="10"/>
+<rect class="tile" x="484" y="408" width="36" height="36" rx="8"/>
+<g transform="translate(490 414)"><path class="ic" d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3-2.3 7.2-2.3-7.2-7.2-2.3 7.2-2.3z"/></g>
+<text x="534" y="423" class="fg b mono name" font-size="15">session-cost-installer</text>
+<text x="534" y="443" class="muted" font-size="12.5">Installs or updates the session-cost mod,</text>
+<text x="534" y="460" class="muted" font-size="12.5">adding the marketplace when it is missing.</text>
+<rect class="tile" x="534" y="466" width="60" height="20" rx="10"/>
+<text x="564" y="480" class="muted sb" font-size="11" text-anchor="middle">1 skill</text>
 <path class="arrow" d="M861 413l5 5-5 5"/>
 </a>
-<g transform="translate(32 491) scale(0.6667)"><rect class="ic" x="2.5" y="4" width="19" height="16" rx="2.5"/><path class="ic" d="M14 4v16M16.5 9h2.5M16.5 12.5h2.5M5.5 9h5M5.5 12.5h3.5"/></g>
-<text x="56" y="504" class="fg caps" font-size="11.5">MODS<tspan class="faint" dx="8">3</tspan></text>
-<text x="888" y="504" class="faint" font-size="12" text-anchor="end">draw into the Claude Code interface</text>
+<a href="../user/plugins/rigorous-review.html" target="_top"><title>rigorous-review: open the description</title>
+<rect class="card" x="32" y="516" width="856" height="72" rx="10"/>
+<rect class="tile" x="48" y="532" width="36" height="36" rx="8"/>
+<g transform="translate(54 538)"><path class="ic" d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3-2.3 7.2-2.3-7.2-7.2-2.3 7.2-2.3z"/></g>
+<text x="98" y="547" class="fg b mono name" font-size="15">rigorous-review</text>
+<text x="98" y="567" class="muted" font-size="12.5">A strict pre-merge review of a diff, branch or PR: bugs, security, performance, over-engineering.</text>
+<rect class="tile" x="784" y="533" width="60" height="20" rx="10"/>
+<text x="814" y="547" class="muted sb" font-size="11" text-anchor="middle">1 skill</text>
+<path class="arrow" d="M861 537l5 5-5 5"/>
+</a>
+<g transform="translate(32 615) scale(0.6667)"><rect class="ic" x="2.5" y="4" width="19" height="16" rx="2.5"/><path class="ic" d="M14 4v16M16.5 9h2.5M16.5 12.5h2.5M5.5 9h5M5.5 12.5h3.5"/></g>
+<text x="56" y="628" class="fg caps" font-size="11.5">MODS<tspan class="faint" dx="8">4</tspan></text>
+<text x="888" y="628" class="faint" font-size="12" text-anchor="end">draw into the Claude Code interface</text>
 <a href="../user/plugins/plan-progress.html" target="_top"><title>plan-progress: open the description</title>
-<rect class="card" x="32" y="520" width="274.7" height="124" rx="10"/>
-<rect class="tile" x="48" y="536" width="36" height="36" rx="8"/>
-<g transform="translate(54 542)"><rect class="ic" x="2.5" y="4" width="19" height="16" rx="2.5"/><path class="ic" d="M14 4v16M16.5 9h2.5M16.5 12.5h2.5M5.5 9h5M5.5 12.5h3.5"/></g>
-<text x="98" y="551" class="fg b mono name" font-size="15">plan-progress</text>
-<text x="98" y="571" class="muted" font-size="12.5">The current plan and how far</text>
-<text x="98" y="588" class="muted" font-size="12.5">Claude has got with it.</text>
-<rect class="tile" x="98" y="610" width="42" height="20" rx="10"/>
-<text x="119" y="624" class="muted sb" font-size="11" text-anchor="middle">pane</text>
-<rect class="tile" x="146" y="610" width="84" height="20" rx="10"/>
-<text x="188" y="624" class="muted sb" font-size="11" text-anchor="middle">status line</text>
-<rect class="tile" x="236" y="610" width="42" height="20" rx="10"/>
-<text x="257" y="624" class="muted sb" font-size="11" text-anchor="middle">tool</text>
-<path class="arrow" d="M279.7 541l5 5-5 5"/>
+<rect class="card" x="32" y="644" width="420" height="108" rx="10"/>
+<rect class="tile" x="48" y="660" width="36" height="36" rx="8"/>
+<g transform="translate(54 666)"><rect class="ic" x="2.5" y="4" width="19" height="16" rx="2.5"/><path class="ic" d="M14 4v16M16.5 9h2.5M16.5 12.5h2.5M5.5 9h5M5.5 12.5h3.5"/></g>
+<text x="98" y="675" class="fg b mono name" font-size="15">plan-progress</text>
+<text x="98" y="695" class="muted" font-size="12.5">The current plan and how far</text>
+<text x="98" y="712" class="muted" font-size="12.5">Claude has got with it.</text>
+<rect class="tile" x="98" y="718" width="42" height="20" rx="10"/>
+<text x="119" y="732" class="muted sb" font-size="11" text-anchor="middle">pane</text>
+<rect class="tile" x="146" y="718" width="84" height="20" rx="10"/>
+<text x="188" y="732" class="muted sb" font-size="11" text-anchor="middle">status line</text>
+<rect class="tile" x="236" y="718" width="42" height="20" rx="10"/>
+<text x="257" y="732" class="muted sb" font-size="11" text-anchor="middle">tool</text>
+<path class="arrow" d="M425 665l5 5-5 5"/>
 </a>
 <a href="../user/plugins/session-cost.html" target="_top"><title>session-cost: open the description</title>
-<rect class="card" x="322.7" y="520" width="274.7" height="124" rx="10"/>
-<image x="338.7" y="536" width="36" height="36" href="data:image/png;base64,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"/>
-<text x="388.7" y="551" class="fg b mono name" font-size="15">session-cost</text>
-<text x="388.7" y="571" class="muted" font-size="12.5">Every model request with</text>
-<text x="388.7" y="588" class="muted" font-size="12.5">its tokens and cost.</text>
-<rect class="tile" x="388.7" y="610" width="42" height="20" rx="10"/>
-<text x="409.7" y="624" class="muted sb" font-size="11" text-anchor="middle">pane</text>
-<rect class="tile" x="436.7" y="610" width="84" height="20" rx="10"/>
-<text x="478.7" y="624" class="muted sb" font-size="11" text-anchor="middle">status line</text>
-<rect class="tile" x="526.7" y="610" width="42" height="20" rx="10"/>
-<text x="547.7" y="624" class="muted sb" font-size="11" text-anchor="middle">chip</text>
-<path class="arrow" d="M570.3 541l5 5-5 5"/>
+<rect class="card" x="468" y="644" width="420" height="108" rx="10"/>
+<image x="484" y="660" width="36" height="36" href="data:image/png;base64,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"/>
+<text x="534" y="675" class="fg b mono name" font-size="15">session-cost</text>
+<text x="534" y="695" class="muted" font-size="12.5">Every model request with</text>
+<text x="534" y="712" class="muted" font-size="12.5">its tokens and cost.</text>
+<rect class="tile" x="534" y="718" width="42" height="20" rx="10"/>
+<text x="555" y="732" class="muted sb" font-size="11" text-anchor="middle">pane</text>
+<rect class="tile" x="582" y="718" width="84" height="20" rx="10"/>
+<text x="624" y="732" class="muted sb" font-size="11" text-anchor="middle">status line</text>
+<rect class="tile" x="672" y="718" width="42" height="20" rx="10"/>
+<text x="693" y="732" class="muted sb" font-size="11" text-anchor="middle">chip</text>
+<path class="arrow" d="M861 665l5 5-5 5"/>
 </a>
 <a href="../user/plugins/prompt-coach.html" target="_top"><title>prompt-coach: open the description</title>
-<rect class="card" x="613.3" y="520" width="274.7" height="124" rx="10"/>
-<rect class="tile" x="629.3" y="536" width="36" height="36" rx="8"/>
-<g transform="translate(635.3 542)"><rect class="ic" x="2.5" y="4" width="19" height="16" rx="2.5"/><path class="ic" d="M14 4v16M16.5 9h2.5M16.5 12.5h2.5M5.5 9h5M5.5 12.5h3.5"/></g>
-<text x="679.3" y="551" class="fg b mono name" font-size="15">prompt-coach</text>
-<text x="679.3" y="571" class="muted" font-size="12.5">Corrections for the prompts you</text>
-<text x="679.3" y="588" class="muted" font-size="12.5">type, and practice from them.</text>
-<rect class="tile" x="679.3" y="610" width="42" height="20" rx="10"/>
-<text x="700.3" y="624" class="muted sb" font-size="11" text-anchor="middle">pane</text>
-<rect class="tile" x="727.3" y="610" width="48" height="20" rx="10"/>
-<text x="751.3" y="624" class="muted sb" font-size="11" text-anchor="middle">toast</text>
-<path class="arrow" d="M861 541l5 5-5 5"/>
+<rect class="card" x="32" y="768" width="420" height="108" rx="10"/>
+<rect class="tile" x="48" y="784" width="36" height="36" rx="8"/>
+<g transform="translate(54 790)"><rect class="ic" x="2.5" y="4" width="19" height="16" rx="2.5"/><path class="ic" d="M14 4v16M16.5 9h2.5M16.5 12.5h2.5M5.5 9h5M5.5 12.5h3.5"/></g>
+<text x="98" y="799" class="fg b mono name" font-size="15">prompt-coach</text>
+<text x="98" y="819" class="muted" font-size="12.5">Corrections for the prompts you</text>
+<text x="98" y="836" class="muted" font-size="12.5">type, and practice from them.</text>
+<rect class="tile" x="98" y="842" width="42" height="20" rx="10"/>
+<text x="119" y="856" class="muted sb" font-size="11" text-anchor="middle">pane</text>
+<rect class="tile" x="146" y="842" width="48" height="20" rx="10"/>
+<text x="170" y="856" class="muted sb" font-size="11" text-anchor="middle">toast</text>
+<path class="arrow" d="M425 789l5 5-5 5"/>
 </a>
-<g transform="translate(32 671) scale(0.6667)"><circle class="ic" cx="13" cy="4.6" r="2.1"/><path class="ic" d="M13 6.7V15a4.5 4.5 0 0 1-9 0v-2.2M1.6 14.6L4 12.2l2.4 2.4"/></g>
-<text x="56" y="684" class="fg caps" font-size="11.5">HOOKS<tspan class="faint" dx="8">1</tspan></text>
-<text x="888" y="684" class="faint" font-size="12" text-anchor="end">run on their own</text>
+<a href="../user/plugins/instances-monitor.html" target="_top"><title>instances-monitor: open the description</title>
+<rect class="card" x="468" y="768" width="420" height="108" rx="10"/>
+<rect class="tile" x="484" y="784" width="36" height="36" rx="8"/>
+<g transform="translate(490 790)"><rect class="ic" x="2.5" y="4" width="19" height="16" rx="2.5"/><path class="ic" d="M14 4v16M16.5 9h2.5M16.5 12.5h2.5M5.5 9h5M5.5 12.5h3.5"/></g>
+<text x="534" y="799" class="fg b mono name" font-size="15">instances-monitor</text>
+<text x="534" y="819" class="muted" font-size="12.5">Every Claude Code instance running</text>
+<text x="534" y="836" class="muted" font-size="12.5">on this machine.</text>
+<rect class="tile" x="534" y="842" width="42" height="20" rx="10"/>
+<text x="555" y="856" class="muted sb" font-size="11" text-anchor="middle">pane</text>
+<path class="arrow" d="M861 789l5 5-5 5"/>
+</a>
+<g transform="translate(32 903) scale(0.6667)"><circle class="ic" cx="13" cy="4.6" r="2.1"/><path class="ic" d="M13 6.7V15a4.5 4.5 0 0 1-9 0v-2.2M1.6 14.6L4 12.2l2.4 2.4"/></g>
+<text x="56" y="916" class="fg caps" font-size="11.5">HOOKS<tspan class="faint" dx="8">1</tspan></text>
+<text x="888" y="916" class="faint" font-size="12" text-anchor="end">run on their own</text>
 <a href="../user/plugins/memors-hooks.html" target="_top"><title>memors-hooks: open the description</title>
-<rect class="card" x="32" y="700" width="856" height="72" rx="10"/>
-<rect class="tile" x="48" y="716" width="36" height="36" rx="8"/>
-<g transform="translate(54 722)"><circle class="ic" cx="13" cy="4.6" r="2.1"/><path class="ic" d="M13 6.7V15a4.5 4.5 0 0 1-9 0v-2.2M1.6 14.6L4 12.2l2.4 2.4"/></g>
-<text x="98" y="731" class="fg b mono name" font-size="15">memors-hooks</text>
-<text x="98" y="751" class="muted" font-size="12.5">Keeps Claude in step with a memors-mcp knowledge base.</text>
-<rect class="tile" x="676" y="717" width="60" height="20" rx="10"/>
-<text x="706" y="731" class="muted sb" font-size="11" text-anchor="middle">5 hooks</text>
-<rect class="tile" x="742" y="717" width="36" height="20" rx="10"/>
-<text x="760" y="731" class="muted sb" font-size="11" text-anchor="middle">MCP</text>
-<rect class="tile" x="784" y="717" width="60" height="20" rx="10"/>
-<text x="814" y="731" class="muted sb" font-size="11" text-anchor="middle">1 skill</text>
-<path class="arrow" d="M861 721l5 5-5 5"/>
+<rect class="card" x="32" y="932" width="856" height="72" rx="10"/>
+<rect class="tile" x="48" y="948" width="36" height="36" rx="8"/>
+<g transform="translate(54 954)"><circle class="ic" cx="13" cy="4.6" r="2.1"/><path class="ic" d="M13 6.7V15a4.5 4.5 0 0 1-9 0v-2.2M1.6 14.6L4 12.2l2.4 2.4"/></g>
+<text x="98" y="963" class="fg b mono name" font-size="15">memors-hooks</text>
+<text x="98" y="983" class="muted" font-size="12.5">Keeps Claude in step with a memors-mcp knowledge base.</text>
+<rect class="tile" x="676" y="949" width="60" height="20" rx="10"/>
+<text x="706" y="963" class="muted sb" font-size="11" text-anchor="middle">5 hooks</text>
+<rect class="tile" x="742" y="949" width="36" height="20" rx="10"/>
+<text x="760" y="963" class="muted sb" font-size="11" text-anchor="middle">MCP</text>
+<rect class="tile" x="784" y="949" width="60" height="20" rx="10"/>
+<text x="814" y="963" class="muted sb" font-size="11" text-anchor="middle">2 skills</text>
+<path class="arrow" d="M861 953l5 5-5 5"/>
 </a>
-<rect class="card" x="32" y="792" width="856" height="38" rx="8"/>
-<text x="48" y="816" class="fg mono" font-size="12.5"><tspan class="accent">›</tspan> /plugin marketplace add kKEo/claude-code-plugins-incubator</text>
-<text x="872" y="816" class="faint" font-size="12" text-anchor="end">then /plugin install &lt;name&gt;@km-plugin-registry</text>
+<rect class="card" x="32" y="1024" width="856" height="38" rx="8"/>
+<text x="48" y="1048" class="fg mono" font-size="12.5"><tspan class="accent">›</tspan> /plugin marketplace add kKEo/claude-code-plugins-incubator</text>
+<text x="872" y="1048" class="faint" font-size="12" text-anchor="end">then /plugin install &lt;name&gt;@km-plugin-registry</text>
 </svg>

@@ -13,6 +13,7 @@ claude-code-plugins-incubator/
 │   ├── gitbook-docs/
 │   ├── implementation-spec/
 │   ├── rigorous-review/
+│   ├── release-kit/                  # five skills that share scripts
 │   ├── memors-hooks/                 # command hooks and an MCP server
 │   ├── plan-progress/                # a mod
 │   ├── session-cost/                 # a mod

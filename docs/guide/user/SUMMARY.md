@@ -9,6 +9,7 @@
   - [gitbook-docs](plugins/gitbook-docs.md)
   - [implementation-spec](plugins/implementation-spec.md)
   - [rigorous-review](plugins/rigorous-review.md)
+  - [release-kit](plugins/release-kit.md)
   - [plan-progress](plugins/plan-progress.md)
   - [session-cost](plugins/session-cost.md)
   - [session-cost-installer](plugins/session-cost-installer.md)

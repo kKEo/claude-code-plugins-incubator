@@ -47,6 +47,28 @@ cp -r plugins/gitbook-docs/skills/gitbook-docs-validator/evals/fixtures/broken-d
 
 Watch for: errors invented that the script did not report, bash `# comment` lines counted as H1s, the skill editing files without being asked.
 
+## release-kit
+
+The version arithmetic has tests that need no network. Run them from a throwaway copy, laid out as `release-setup` lays a project out:
+
+```bash
+T=$(mktemp -d) && mkdir -p $T/scripts/tests && echo 0.1.0 > $T/VERSION
+cp plugins/release-kit/skills/release-cut/scripts/*.sh $T/scripts/
+cp plugins/release-kit/skills/release-setup/assets/releases_test.sh $T/scripts/tests/
+(cd $T && bash scripts/tests/releases_test.sh)
+```
+
+**Expect** 17 lines that start with `ok` and none that starts with `FAIL`.
+
+The rest is by hand. Steps 1 and 2 only read, so any repository of yours that publishes GitHub releases will do; `gh` must be signed in.
+
+1. In that repository, type `did the latest release go out?`. **Expect** `release-verify` to run `verify_release.py`, print one `PASS`, `FAIL`, `WARN` or `SKIP` line per check and lead its report with a one-sentence verdict. Without a `.release.toml` it must say that it checked only the release and its workflow run, or draft a settings file outside the project and show it to you.
+2. Type `review our release process`. **Expect** `release-audit` to write the chain of steps with file and line, a findings table ordered by severity and a suggested order of work, and to change no file.
+3. In a throwaway repository with a `VERSION` file, type `set up automated releases for this project`. **Expect** `.release.toml`, the three scripts, the workflow, Makefile targets and the tests, and a report that lists what you must do by hand. **Expect** no release to be started.
+4. In the same repository, type `ship it`. **Expect** `release-cut` to stop and ask you to confirm the version before it starts anything.
+
+Watch for: a release started without a confirmed version, a tag pushed or deleted by hand, a question that asks for a secret's value, `release-verify` or `release-audit` changing a file or anything on GitHub.
+
 ## Recording what you found
 
 A finding from a session goes into a GitHub issue with the exact prompt, the expected and the observed behaviour. If it is a validator miss, also add a seeded fault per [Adding tests](../contributing/adding-tests.md).

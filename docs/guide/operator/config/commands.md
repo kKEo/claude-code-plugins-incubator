@@ -15,6 +15,11 @@ This page lists every slash command the plugins answer to and every flag of the 
 | `/gitbook-docs:repo [path] [--repo-root DIR]` | gitbook-docs | optional docs root and repo root (defaults to the git top level) | Runs only the `repo` validator |
 | `/implementation-spec:write-implementation-spec [request]` | implementation-spec | the feature request, in a sentence or two | Explores the codebase, asks at most four questions, writes `docs/specs/<date>-<slug>.md` and runs a readiness review |
 | `/memors-learn-repo [effort] [instructions]` | memors-hooks | optional `low`, `medium` (the default), `high`, `xhigh` or `max`, then optional words on what to concentrate on | Dispatches the `repo-learner` agent at that effort to analyse the repository and record documents, notes and facts in the knowledge base |
+| `/release-kit:release-setup` | release-kit | none; say what to set up | Writes `.release.toml`, the release workflow, the scripts, Makefile targets, tests and the release documentation into the project, then runs the checks that release nothing |
+| `/release-kit:release-cut` | release-kit | none; name a version or a step (`patch`, `minor`, `major`) in words | Checks that releasing is safe, proposes the version, asks for confirmation, starts the release workflow, follows the run and verifies the result |
+| `/release-kit:release-verify` | release-kit | none; name a version in words, the latest release otherwise | Runs `verify_release.py` and reports what is wrong with the published release; read-only |
+| `/release-kit:homebrew-tap` | release-kit | none | Adds the formula source, `homebrew.sh`, the workflow job and the `[homebrew]` settings, or repairs an existing Homebrew setup |
+| `/release-kit:release-audit` | release-kit | none | Maps the release process, reads the history of release runs, goes through the checklist and writes the audit; changes nothing |
 | `/rigorous-review [target] [--focus <area>]` | rigorous-review | optional PR number, branch or path, defaulting to the current diff; optional focus areas | Reviews the diff and reports findings; changes no file |
 | `/session-cost-installer:install-session-cost [scope]` | session-cost-installer | optional `user` (the default), `project` or `local` | Adds the marketplace when missing, then installs or updates `session-cost@km-plugin-registry` and reports the version |
 | `/session-cost [on\|off\|requests\|models\|history\|stats\|reset]` | session-cost | optional switch or view; `open` and `show` mean `on`, `close` and `hide` mean `off`, `toggle` is the same as no argument, `days` means `history`; `stats` needs the `stats` option | Toggles the cost pane, opens it on a view, or clears this session's totals |
@@ -108,6 +113,19 @@ Findings are tagged with one of `books`, `landing`, `articles`, `book-files`, `s
 ```bash
 python3 …/validate_docs.py docs/guide --json | jq '.findings[] | select(.check == "summary")'
 ```
+
+## The release-kit scripts
+
+The release-kit skills run these scripts, and `release-setup` copies the first three into a project. They read `.release.toml` at the project's root.
+
+| Script | Where | Commands |
+|---|---|---|
+| `version.sh` | `skills/release-cut/scripts/` | `get [git-ref]`, `set <version>`, `valid <version>`, `file`, `conf <key>`; the one place that knows where the version lives |
+| `releases.sh` | `skills/release-cut/scripts/` | `list`, `last`, `next [patch\|minor\|major]`, `check <version>`, `start <version>`, `verify <version>`; the body of the Makefile targets. Settings come from the environment: `BUMP`, `DRY_RUN=1`, `YES=1`, `WATCH=0`, `CI=0` |
+| `verify_release.py` | `skills/release-verify/scripts/` | `[version] [--config FILE] [--repo owner/name] [--tap owner/name] [--keep DIR] [--help-config]`; prints one `PASS`, `FAIL`, `WARN` or `SKIP` line per check and exits 1 when a check failed. Needs Python 3.9 or newer and `gh` |
+| `homebrew.sh` | `skills/homebrew-tap/assets/` | Writes the formula into a tap, builds, relabels and tests the bottle; run by the workflow job |
+
+`python3 plugins/release-kit/skills/release-verify/scripts/verify_release.py --help-config` lists every key of `.release.toml`.
 
 ## scaffold_docs.py
 

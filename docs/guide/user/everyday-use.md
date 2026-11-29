@@ -68,6 +68,18 @@ spec this out before we write any code
 
 Claude reads the repository, asks you at most four questions in one batch, and writes `docs/specs/<date>-<slug>.md`. It then has the spec reviewed and reports how many requirements, steps and tests it holds, which decisions it made for you, and anything that still needs your sign-off. To have an agent build it, say `Implement docs/specs/<file> exactly as written.`
 
+## Releasing a version
+
+With release-kit installed, in a project that releases through GitHub Actions, say what you want:
+
+```
+set up automated releases for this project
+release a new patch version
+did 0.4.1 make it to brew?
+```
+
+The first sets the release process up, once per project. The second checks that it is safe to release, proposes a version, and starts the release workflow only after you confirm. The third checks what was published and changes nothing. To offer the tool through Homebrew, say `I want people to brew install this`; to have an existing process judged, say `review our release process`. [release-kit](plugins/release-kit.md) describes all five skills.
+
 ## Following a plan
 
 Plan in plan mode as usual. With plan-progress installed, the plan appears in a pane beside the chat and its steps are ticked as Claude works. To open or close the pane, or switch between the plan text and the step list:

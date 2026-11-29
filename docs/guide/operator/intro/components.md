@@ -66,6 +66,24 @@ The output is one flat file per feature, `docs/specs/<YYYY-MM-DD>-<slug>.md`. A 
 
 The plugin is one skill and nothing else. An optional `--focus <area>` narrows the review.
 
+## release-kit
+
+| Component | File | Role |
+|---|---|---|
+| Skill `release-setup` | `skills/release-setup/SKILL.md` | Settles where the version lives, the tag prefix and the branch, then creates the settings file, the scripts, the workflow, Makefile targets, tests and documentation, and runs checks that release nothing |
+| Templates | `skills/release-setup/assets/` | `release.toml`, `release.yml`, `Makefile.release`, `releases_test.sh`, `releasing.md`; the project-specific points are marked `ADAPT` |
+| References | `skills/release-setup/references/` | `ecosystems.md` (where the version lives per language, and the variant where the tag is the version), `macos-signing.md` |
+| Skill `release-cut` | `skills/release-cut/SKILL.md` | Fixed order: look at the state, propose the version, dry run, confirm, start and follow, handle a failed run, verify, report |
+| Scripts | `skills/release-cut/scripts/version.sh`, `releases.sh` | Get, set and validate the version; `list`, `last`, `next`, `check`, `start`, `verify` |
+| Skill `release-verify` | `skills/release-verify/SKILL.md` | Runs the script, maps each failing check to its likely cause, reports by root cause |
+| Script | `skills/release-verify/scripts/verify_release.py` | The read-only check of a published release; Python 3.9+, standard library and `gh` |
+| Skill `homebrew-tap` | `skills/homebrew-tap/SKILL.md` | Sets up or repairs Homebrew distribution through the project's own tap |
+| Assets | `skills/homebrew-tap/assets/` | `formula.rb`, `homebrew.sh`, `homebrew-job.yml` |
+| Skill `release-audit` | `skills/release-audit/SKILL.md` | Maps the process, reads the history of release runs, goes through the checklist, reports findings by severity; changes nothing |
+| Checklist | `skills/release-audit/references/checklist.md` | The checks in seven groups, each with why it matters, what a sound setup does and a severity |
+
+Five skills that share one design and one settings file, `.release.toml`. The skills use each other's files by relative path: `release-setup` copies the scripts of `release-cut` and `release-verify` into the project, and `release-audit` names those files as the reference implementation. Each description says what the skill is not for and names the sibling to use, which keeps the five triggers apart. None of the skills has `allowed-tools`, so each `gh`, `git` and `make` command asks for permission. The plugin has no agents, hooks or commands. See [Commands and flags](../config/commands.md#the-release-kit-scripts) for the scripts.
+
 ## session-cost-installer
 
 | Component | File | Role |

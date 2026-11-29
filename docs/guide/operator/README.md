@@ -2,7 +2,7 @@
 
 This guide is for people who author, maintain or publish plugins in the `km-plugin-registry` marketplace. It assumes you can use git, run commands in a shell, and have used Claude Code as a user. It explains how the marketplace and its plugins are wired, how to write a mod, how to develop and release a plugin, and every field of every manifest.
 
-The marketplace is one git repository. The manifest `.claude-plugin/marketplace.json` lists plugins by a relative `source` path; each plugin is a directory under `plugins/` with its own manifest, skills, agents and hooks. Four of the ten plugins are mods: TypeScript modules that Claude Code loads into the session. There is no build step, no package registry and no server: Claude Code reads the files straight from the clone.
+The marketplace is one git repository. The manifest `.claude-plugin/marketplace.json` lists plugins by a relative `source` path; each plugin is a directory under `plugins/` with its own manifest, skills, agents and hooks. Four of the twelve plugins are mods: TypeScript modules that Claude Code loads into the session. There is no build step, no package registry and no server: Claude Code reads the files straight from the clone.
 
 ## What you will find here
 

@@ -10,7 +10,7 @@ This page describes the install path users take and what each step does, so you 
 /reload-plugins
 ```
 
-`<name>` is one of the ten plugins listed in `.claude-plugin/marketplace.json`; [Inside the plugins](../intro/components.md) describes each. The suffix `@km-plugin-registry` is the `name` field of `.claude-plugin/marketplace.json` and disambiguates when several marketplaces offer the same plugin name.
+`<name>` is one of the twelve plugins listed in `.claude-plugin/marketplace.json`; [Inside the plugins](../intro/components.md) describes each. The suffix `@km-plugin-registry` is the `name` field of `.claude-plugin/marketplace.json` and disambiguates when several marketplaces offer the same plugin name.
 
 ## What happens
 

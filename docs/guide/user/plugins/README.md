@@ -32,6 +32,12 @@ A strict review of a change before it is merged: bugs, security holes, performan
 
 [More about rigorous-review](rigorous-review.md)
 
+## release-kit
+
+Five skills for a project that releases through GitHub Actions: set the release process up, run a release, check what was published, add Homebrew distribution, and review a process you already have.
+
+[More about release-kit](release-kit.md)
+
 ## plan-progress
 
 Shows the current plan and how far Claude has got with it in a pane beside the chat. A mod.

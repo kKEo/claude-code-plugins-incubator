@@ -4,13 +4,14 @@ This guide is for anyone who wants to use the plugins in this marketplace inside
 
 [What is in the marketplace](plugins/README.md) describes every plugin.
 
-The marketplace is called `km-plugin-registry`. It currently holds eleven plugins:
+The marketplace is called `km-plugin-registry`. It currently holds twelve plugins:
 
 - [**frontend-scaffold**](plugins/frontend-scaffold.md) builds a complete Vue 3 web application from a one-line description.
 - [**feature-dev-documentalist**](plugins/feature-dev-documentalist.md) writes a short document for each phase of a feature you are building, by looking at what changed in git.
 - [**gitbook-docs**](plugins/gitbook-docs.md) checks a documentation folder against a fixed layout of one book per kind of reader and tells you what is missing.
 - [**implementation-spec**](plugins/implementation-spec.md) writes a specification for a feature that does not exist yet, complete enough for an agent to build it without asking you more.
 - [**rigorous-review**](plugins/rigorous-review.md) does a strict review of a change before it is merged, looking for bugs, security holes and performance traps.
+- [**release-kit**](plugins/release-kit.md) sets up, runs, verifies and audits releases made by GitHub Actions, and can add Homebrew distribution.
 - [**plan-progress**](plugins/plan-progress.md) shows the current plan and how far Claude has got with it in a pane beside the chat.
 - [**session-cost**](plugins/session-cost.md) lists every model request with its tokens and cost in a pane beside the chat, with totals by model and by day.
 - [**session-cost-installer**](plugins/session-cost-installer.md) installs or updates session-cost for you, adding the marketplace first when it is missing.

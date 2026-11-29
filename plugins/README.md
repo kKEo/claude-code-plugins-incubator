@@ -14,6 +14,7 @@ This directory contains all plugins available in the Claude Plugins Marketplace.
 - **[implementation-spec](implementation-spec/)** - Write implementation-ready feature specs — explored from the codebase, interviewed once, and audited so an orchestrator agent can build the whole thing with no further input
 - **[memors-hooks](memors-hooks/)** - Hooks that run the memors-mcp knowledge-base loop for the agent — orient at session start, flag already-stored sources, nudge to record findings, and keep trust changes human-only
 - **[rigorous-review](rigorous-review/)** - A strict, pre-merge code review skill that reports bugs, concurrency issues, security holes, performance traps and over-engineering, each with a minimal fix
+- **[release-kit](release-kit/)** - Five skills that set up, run, verify and audit releases made by GitHub Actions, and add Homebrew distribution with bottles
 - **[plan-progress](plan-progress/)** - A pane beside the chat showing the current plan and its progress (a mod: a hooks module drawing into the interface)
 - **[session-cost](session-cost/)** - A pane beside the chat listing every model request with its tokens and cost, with session totals and history (a mod)
 - **[session-cost-installer](session-cost-installer/)** - A skill that installs or updates the session-cost mod from the incubator marketplace, adding the marketplace first when it is missing

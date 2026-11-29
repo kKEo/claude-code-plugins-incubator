@@ -1,6 +1,6 @@
 # This repo: the marketplace
 
-This repository **is** a marketplace: `km-plugin-registry`, eleven plugins.
+This repository **is** a marketplace: `km-plugin-registry`, twelve plugins.
 
 ```text
 /plugin marketplace add kKEo/claude-code-plugins-incubator
@@ -10,7 +10,7 @@ This repository **is** a marketplace: `km-plugin-registry`, eleven plugins.
 
 | Kind | Plugins |
 |---|---|
-| Skills and agents | `rigorous-review`, `implementation-spec`, `gitbook-docs`, `frontend-scaffold`, `feature-dev-documentalist`, `session-cost-installer` |
+| Skills and agents | `rigorous-review`, `implementation-spec`, `gitbook-docs`, `frontend-scaffold`, `feature-dev-documentalist`, `release-kit`, `session-cost-installer` |
 | Hooks | `memors-hooks` |
 | Mods | `session-cost`, `plan-progress`, `prompt-coach`, `instances-monitor` |
 
