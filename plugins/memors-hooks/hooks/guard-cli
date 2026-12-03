@@ -16,17 +16,26 @@ cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)
 [[ -z "$cmd" ]] && exit 0
 
 # Match the subcommand right after the binary, so `memors-mcp search "forget"`
-# stays allowed. seg = rest of one pipeline segment.
-bin="memors-mcp[\"']?[[:space:]]+"
+# stays allowed. The binary is memors-mcp under any path, or $MEMORS_BIN.
+# end = the subcommand word is over; seg = rest of one pipeline segment.
+bin='(memors-mcp|\$\{?MEMORS_BIN\}?)["'"'"']?[[:space:]]+'
+end='([^[:alnum:]_-]|$)'
 seg='[^|;&]*'
+has() { grep -Eq -- "$1" <<<"$cmd"; }
 reason=""
-if grep -Eq "${bin}trust[[:space:]]+(promote|demote)" <<<"$cmd"; then
+if has "${bin}trust[[:space:]]+(promote|demote)${end}"; then
   reason="Changing trust is the human's decision. Use the memors promote tool (the human answers its dialog) or tell the human the command to run."
-elif grep -Eq "${bin}(ingest|remember)([[:space:]]|$)" <<<"$cmd"; then
+elif has "${bin}(ingest|remember)${end}"; then
   reason="CLI writes are stored at trust 'user' (human-said). Use the memors ingest/remember tools, which record agent writes at trust 'agent'."
-elif grep -Eq "${bin}forget([[:space:]]|$)" <<<"$cmd"; then
+elif has "${bin}forget${end}"; then
   reason="The CLI can retire (and --redact) records a human wrote. Use the memors forget tool, which only retires tool-written records, or ask the human."
-elif grep -Eq "sqlite3${seg}(\.memors-mcp|MEMORS_HOME)" <<<"$cmd"; then
+elif has "${bin}submit${end}" || has "${bin}compact${seg}--apply" || has "${bin}graph[[:space:]]+(merge|reject|rebuild)${end}"; then
+  reason="Compaction writes from the CLI are the human's channel. Use the memors compact and submit tools, or tell the human the command to run."
+elif has "${bin}(migrate|backfill|reindex)${end}" || has "${bin}verify${seg}--repair" \
+  || has "${bin}model[[:space:]]+(pull|use|redownload)${end}" || has "${bin}log[[:space:]]+prune${end}" \
+  || has "${bin}http-token${end}"; then
+  reason="Maintenance of the knowledge base (migrate, repair, re-embedding, model changes, log pruning, the HTTP token) is the human's to run. Tell the human the command."
+elif has '(^|[^[:alnum:]_])sqlite3' && has '(\.memors-mcp|MEMORS_HOME)'; then
   reason="Editing the memors database directly bypasses provenance and trust. Use the memors tools."
 fi
 

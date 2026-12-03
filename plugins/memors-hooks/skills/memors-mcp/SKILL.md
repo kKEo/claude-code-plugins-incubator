@@ -101,7 +101,10 @@ falling back to the CLI.
   you end the turn without `remember`/`ingest`, you get one reminder. Ignore it when nothing durable
   was learned.
 - **The CLI is the human's channel.** `memors-mcp ingest|remember|forget|trust promote|demote`
-  run from Bash are denied: CLI writes are stored as trust `user`. Use the MCP tools.
+  run from Bash are denied: CLI writes are stored as trust `user`. So are `submit`,
+  `compact --apply`, `graph merge|reject|rebuild` and maintenance (`migrate`, `verify --repair`,
+  `backfill`, `reindex`, `model pull|use`, `log prune`, `http-token`). Use the MCP tools, or
+  tell the human the command. Reads (`search`, `read`, `status`, `ls`, `lint`) stay allowed.
 - **Prompt recall (opt-in, *Prompt recall* in `/config`).** Up to three keyword matches for the prompt are
   injected as addresses. They are candidates, not answers: `read` before relying on them.
 

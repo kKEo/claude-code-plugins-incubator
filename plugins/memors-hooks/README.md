@@ -7,7 +7,7 @@ Hooks that run the [memors-mcp](https://github.com/kKEo/memors) knowledge-base l
 | SKILL.md step | Hook | Script | Effect |
 |---|---|---|---|
 | Orient once | `SessionStart` (startup, resume, clear, compact) | `orient` | Injects `export --index` (≤ 8 KB), whether search is keyword-only, queued jobs and the open lint count. It runs again after `/compact`, so the index survives compaction. |
-| Trust is the human's | `PreToolUse` `Bash` | `guard-cli` | **Denies** `memors-mcp ingest/remember/forget/trust promote/trust demote` and `sqlite3` on the KB files. CLI writes are stored at trust `user`, and the CLI has none of the MCP tools' limits. Reads such as `search`, `read`, `status` and `ls` stay allowed. |
+| Trust is the human's | `PreToolUse` `Bash` | `guard-cli` | **Denies** the CLI calls that write: `memors-mcp ingest/remember/forget/trust promote/trust demote`, `submit`, `compact --apply`, `graph merge/reject/rebuild`, maintenance (`migrate`, `verify --repair`, `backfill`, `reindex`, `model pull/use/redownload`, `log prune`, `http-token`) and `sqlite3` in a command that names the KB folder. The binary may be `memors-mcp` under any path or `$MEMORS_BIN`. CLI writes are stored at trust `user`, and the CLI has none of the MCP tools' limits. Reads such as `search`, `read`, `status`, `ls` and `lint` stay allowed. |
 | Don't re-derive | `PostToolUse` `WebFetch` | `check-known-source` | If the fetched URL is already ingested, points at its `memo://doc/...` address. |
 | Record what you found | `PostToolUse` `WebFetch\|WebSearch\|mcp__*memors*__(search\|remember\|ingest)` | `track` | Logs web fetches, empty memors searches and write-backs to `$TMPDIR/memors-hooks/<session>.log`. Prints nothing. |
 | Record what you found | `Stop` | `nudge-remember` | Sends one non-blocking reminder when the session fetched or missed but recorded nothing since the last nudge or write. |
@@ -122,7 +122,7 @@ If you registered memors yourself (`claude mcp add memors ...`), keep *Start the
 ## Caveats
 
 - **Never auto-accept `promote` dialogs.** Don't add a hook or setting that auto-accepts elicitation dialogs. The human's answer to the `promote` dialog is the only thing that raises trust.
-- **`guard-cli` matches text, it doesn't parse shell.** A command whose string argument contains e.g. `memors-mcp trust promote` (such as a commit message) is denied too. Rephrase the command.
+- **`guard-cli` matches text, it doesn't parse shell.** A command whose string argument contains e.g. `memors-mcp trust promote` (such as a commit message) is denied too. Rephrase the command. For the same reason it cannot see a write hidden behind an alias, a variable other than `$MEMORS_BIN` or a script file. It stops an agent from reaching for the CLI by habit; it is not a sandbox.
 - **`check-known-source` only sees ingested URLs.** It matches a URL only if it was ingested with that `source.uri` and the URL's terms are searchable.
 
 ## Testing
