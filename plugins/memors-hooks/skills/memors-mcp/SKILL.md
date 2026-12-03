@@ -99,7 +99,7 @@ falling back to the CLI.
   page changed.
 - **Unrecorded findings are nudged.** If you fetch from the web or a `search` comes back empty and
   you end the turn without `remember`/`ingest`, you get one reminder. Ignore it when nothing durable
-  was learned.
+  was learned. What a subagent fetches is not counted.
 - **The CLI is the human's channel.** `memors-mcp ingest|remember|forget|trust promote|demote`
   run from Bash are denied: CLI writes are stored as trust `user`. So are `submit`,
   `compact --apply`, `graph merge|reject|rebuild` and maintenance (`migrate`, `verify --repair`,
