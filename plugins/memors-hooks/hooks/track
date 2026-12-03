@@ -15,9 +15,9 @@ tool=$(hook_field '.tool_name')
 
 case "$tool" in
   WebFetch)
-    printf 'fetch\t%s\n' "$(hook_field '.tool_input.url')" >>"$log" ;;
+    printf 'fetch\t%s\n' "$(hook_line '.tool_input.url')" >>"$log" ;;
   WebSearch)
-    printf 'fetch\tsearch: %s\n' "$(hook_field '.tool_input.query')" >>"$log" ;;
+    printf 'fetch\tsearch: %s\n' "$(hook_line '.tool_input.query')" >>"$log" ;;
   mcp__*memors*__remember | mcp__*memors*__ingest)
     printf 'recorded\n' >>"$log" ;;
   mcp__*memors*__search)
@@ -28,7 +28,7 @@ case "$tool" in
          | select((.results? | type) == "array")]
         | any(.results | length == 0)' 2>/dev/null)
     if [[ "$empty" == true ]]; then
-      printf 'empty\t%s\n' "$(hook_field '.tool_input.query')" >>"$log"
+      printf 'empty\t%s\n' "$(hook_line '.tool_input.query')" >>"$log"
     fi ;;
 esac
 exit 0

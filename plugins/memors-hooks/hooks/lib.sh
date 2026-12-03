@@ -14,6 +14,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 hook_field() { printf '%s' "$HOOK_INPUT" | jq -r "$1 // empty" 2>/dev/null; }
 
+# hook_line <jq path> — like hook_field, with every run of control characters
+# (newline, tab, ...) turned into one space. For values written to the
+# line-based session log, where a newline would start a forged entry.
+hook_line() {
+  printf '%s' "$HOOK_INPUT" | jq -r "$1 // empty | tostring | gsub(\"[[:cntrl:]]+\"; \" \")" 2>/dev/null
+}
+
 MEMORS=$(resolve_memors) || exit 0
 
 # The knowledge base for this project: the .memors-kb marker nearest to the
