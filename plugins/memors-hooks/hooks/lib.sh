@@ -17,11 +17,13 @@ hook_field() { printf '%s' "$HOOK_INPUT" | jq -r "$1 // empty" 2>/dev/null; }
 MEMORS=$(resolve_memors) || exit 0
 
 # The knowledge base for this project: the .memors-kb marker nearest to the
-# session's working directory (which the hook input carries), then the
-# project directory, then $MEMORS_KB, then "default". Exported so every
-# memors-mcp call below reads the same file the plugin's server writes.
+# project directory, then $MEMORS_KB, then "default". The project directory
+# comes first, as in hooks/serve, so the hooks read the file the plugin's
+# server writes: the session's working directory (.cwd in the hook input)
+# changes after a cd and is only used when no marker is found above the
+# project directory. Exported for every memors-mcp call below.
 MEMORS_KB_SOURCE=""
-resolve_kb "$(hook_field '.cwd')" "${CLAUDE_PROJECT_DIR:-}" "$PWD"
+resolve_kb "${CLAUDE_PROJECT_DIR:-}" "$(hook_field '.cwd')" "$PWD"
 export MEMORS_KB
 
 # Run a read-only CLI command; the server logs to stderr, so drop it.

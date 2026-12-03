@@ -57,8 +57,8 @@ The agent writes only through the memors tools and may not edit files (`disallow
 memors keeps one file per knowledge base, and the usual setup is one per project. The plugin
 picks the name the same way for its server and for every hook, so both read one file:
 
-1. The nearest `.memors-kb` file at or above the session's working directory (hooks) or the
-   project directory (server). Its first non-blank, non-comment line is the name:
+1. The nearest `.memors-kb` file at or above the project directory. Its first non-blank,
+   non-comment line is the name:
    ```
    # .memors-kb — the memors knowledge base for this project
    payments
@@ -70,8 +70,15 @@ picks the name the same way for its server and for every hook, so both read one 
    suggest a marker.
 
 A marker wins over `MEMORS_KB` because it travels with the project, while the environment is
-the same in every session. Nested projects (a monorepo with one marker at the root) resolve to
-the root's marker unless a subdirectory has its own.
+the same in every session. The search starts at the project directory, the folder the session
+was started in, and not at the folder Claude has since moved to with `cd`, so the knowledge
+base stays the same for the whole session. In a monorepo with one marker at the root and
+another in a subdirectory, a session started at the root uses the root's marker and a session
+started in the subdirectory uses its own. Only when no marker is found above the project
+directory do the hooks also look above the session's current working directory.
+
+The server reads the marker once, when it starts. After adding or changing a marker, reconnect
+the server in `/mcp` or restart Claude Code.
 
 If a long-running `memors-mcp serve --http` already serves the project's knowledge base (for
 example one started by MemoRS Tray), the plugin's server refuses to start and prints the
