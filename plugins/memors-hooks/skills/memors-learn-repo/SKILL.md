@@ -46,11 +46,25 @@ Do these checks yourself; they take a few tool calls.
    writes are stored as if the human had made them, and the plugin blocks them.
 2. **The repository root.** Use `git rev-parse --show-toplevel`. When the folder is not a git
    repository, use the working directory and say so in the dispatch prompt.
-3. **The knowledge base.** Look for a `.memors-kb` file at the repository root or above it. When
-   there is one, the run writes to the knowledge base it names. When there is none, the writes
-   go to `MEMORS_KB` or to the shared `default` knowledge base, where they mix with other
-   projects. In that case ask the user once whether to continue or to add a marker first, and
-   show the marker's two lines from the plugin README. Never create the marker yourself.
+3. **The knowledge base.** The memors server decides where the run writes, so find out which
+   server provides the tools and which knowledge base it has open. The memors `status` tool
+   does not name the knowledge base, so work it out:
+   - **The plugin's own server** (the tool names contain `memors-hooks`). It reads the
+     `.memors-kb` file at the project root or above it once, when it starts. With a marker
+     there, the run writes to the knowledge base it names. With none, the writes go to
+     `MEMORS_KB` or to the shared `default` knowledge base, where they mix with other
+     projects: ask the user once whether to continue or to add a marker first, and show the
+     marker's two lines from the plugin README. Never create the marker yourself. A marker
+     that was added or changed during this session (for example when the session start said
+     the project has none and there is one now) is not in use yet: ask the user to reconnect
+     the server in `/mcp` and wait for that before you go on.
+   - **Any other memors server** (registered by the user, or served over HTTP). It does not
+     read the marker. Tell the user that this server chooses the knowledge base, and ask once
+     whether it is the right one for this project.
+   - **Cross-check, when `memors-mcp` is on the PATH and a marker exists.** Run the read-only
+     `MEMORS_KB=<marker name> memors-mcp status` and compare its counts of documents, passages
+     and facts with what the `status` tool returns. When they differ, the server has another
+     knowledge base open: stop and tell the user, with both sets of numbers.
 4. **The shelf.** The namespace is the repository's name: the last part of the `origin` remote
    URL without `.git`, or the root folder's name when there is no remote. Use the user's choice
    instead when the instructions name a namespace.
