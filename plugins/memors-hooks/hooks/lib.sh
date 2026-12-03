@@ -45,26 +45,16 @@ state_file() {
   printf '%s/memors-hooks/%s.log' "${TMPDIR:-/tmp}" "${sid//[^A-Za-z0-9_-]/_}"
 }
 
-escape_for_json() {
-  local s="$1"
-  s="${s//\\/\\\\}"
-  s="${s//\"/\\\"}"
-  s="${s//$'\n'/\\n}"
-  s="${s//$'\r'/\\r}"
-  s="${s//$'\t'/\\t}"
-  printf '%s' "$s"
-}
-
 # emit_context <HookEventName> <text> — inject text into the model's context.
+# jq builds the JSON, so any character in the text (titles come from the
+# knowledge base) is escaped correctly.
 emit_context() {
-  local event="$1" text
-  text=$(escape_for_json "$2")
   if [ -n "${CURSOR_PLUGIN_ROOT:-}" ]; then
-    printf '{\n  "additional_context": "%s"\n}\n' "$text"
+    jq -n --arg t "$2" '{additional_context: $t}'
   elif [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -z "${COPILOT_CLI:-}" ]; then
-    printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "%s",\n    "additionalContext": "%s"\n  }\n}\n' "$event" "$text"
+    jq -n --arg e "$1" --arg t "$2" '{hookSpecificOutput: {hookEventName: $e, additionalContext: $t}}'
   else
-    printf '{\n  "additionalContext": "%s"\n}\n' "$text"
+    jq -n --arg t "$2" '{additionalContext: $t}'
   fi
 }
 
