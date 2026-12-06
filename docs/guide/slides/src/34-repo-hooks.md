@@ -4,10 +4,10 @@
 
 | Event | Hook | Effect |
 |---|---|---|
-| `SessionStart` | orient | Adds an index of what is already known |
+| `SessionStart` | orient | Adds an index of what is already known, and the open questions |
 | `PreToolUse` on `Bash` | guard-cli | **Denies** writes to the knowledge base from the shell |
 | `PostToolUse` on `WebFetch` | check-known-source | Points at the copy already stored |
-| `Stop` | nudge-remember | Reminds Claude to record what it fetched |
+| `Stop` | nudge-remember | Reminds Claude to record what it fetched, or to ask what it did not find |
 
 **feature-dev-documentalist** pairs a hook with a skill: at the end of a turn on a feature branch the hook suggests documenting, and `document this phase` writes the document from the git diff.
 

@@ -100,12 +100,12 @@ The plugin is one skill and nothing else. It stops when `km-plugin-registry` poi
 | Settings | `.claude-plugin/plugin.json` (`userConfig`) | `mcp_server`, `orient`, `guard_cli`, `check_known_source`, `nudge_remember`, `recall`, `index_bytes`; the hooks read them as `CLAUDE_PLUGIN_OPTION_<KEY>` through `option_on` in `hooks/common.sh` |
 | Hooks | `hooks/hooks.json` | `SessionStart`, `UserPromptSubmit`, `PreToolUse` (Bash), `PostToolUse` (WebFetch, WebSearch, memors tools), `Stop` |
 | Hook scripts | `hooks/orient`, `recall`, `guard-cli`, `check-known-source`, `track`, `nudge-remember` | One script per job; `guard-cli` is the only one that can block |
-| Shared code | `hooks/common.sh`, `hooks/lib.sh`, `hooks/run-hook.cmd` | Locating `memors-mcp` and the project's knowledge base (marker, `MEMORS_KB`, `default`); the per-session log; the Windows/Unix wrapper |
+| Shared code | `hooks/common.sh`, `hooks/lib.sh`, `hooks/run-hook.cmd` | Locating `memors-mcp` and the project's knowledge base (marker, `MEMORS_KB`, `default`), with the marker looked for above `CLAUDE_PROJECT_DIR` first, in the hooks and in `serve` alike; the per-session log, one line per entry; the hook output, built with `jq`; the Windows/Unix wrapper |
 | Skill `memors-mcp` | `skills/memors-mcp/SKILL.md` | The upstream usage guide, plus a section on what the hooks already do |
 | Skill `memors-learn-repo` | `skills/memors-learn-repo/SKILL.md` | Reads the effort level and the user's instructions, checks the memors tools and the knowledge base, dispatches `repo-learner` and relays its report |
 | Agent `repo-learner` | `agents/repo-learner.md` | Analyses the repository and writes documents, notes and facts to the knowledge base through the memors tools; may not edit files |
 
-Each hook exits at once when its option is off. Every hook fails open: if `memors-mcp` or `jq` is missing, or the knowledge base is absent or on an old schema, it exits 0. No hook writes to the knowledge base; the `repo-learner` agent does, through the memors tools, at trust `agent`.
+Each hook exits at once when its option is off. Every hook fails open: if `memors-mcp` or `jq` is missing, or the knowledge base is absent or on an old schema, it exits 0. No hook writes to the knowledge base; the `repo-learner` agent does, through the memors tools, at trust `agent`. `track` logs web fetches, empty memors searches, write-backs (`remember`, `ingest`) and questions asked (`inquire`), and skips a tool call whose input carries an `agent_id`, which is one a subagent made. `guard-cli` denies the `memors-mcp` subcommands that write (`ingest`, `remember`, `forget`, `inquire`, `submit`, trust and expert changes, maintenance) and `sqlite3` in a command that names the knowledge-base folder, by matching the command's text.
 
 ## plan-progress
 

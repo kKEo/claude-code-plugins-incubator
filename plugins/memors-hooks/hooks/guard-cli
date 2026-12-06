@@ -27,6 +27,10 @@ if has "${bin}trust[[:space:]]+(promote|demote)${end}"; then
   reason="Changing trust is the human's decision. Use the memors promote tool (the human answers its dialog) or tell the human the command to run."
 elif has "${bin}(ingest|remember)${end}"; then
   reason="CLI writes are stored at trust 'user' (human-said). Use the memors ingest/remember tools, which record agent writes at trust 'agent'."
+elif has "${bin}inquire${end}"; then
+  reason="Use the memors inquire tool to record a question; the CLI records it as asked by the human."
+elif has "${bin}expert[[:space:]]+(add|remove|rm)${end}"; then
+  reason="Who is told about open questions is the human's decision. Tell the human the command to run."
 elif has "${bin}forget${end}"; then
   reason="The CLI can retire (and --redact) records a human wrote. Use the memors forget tool, which only retires tool-written records, or ask the human."
 elif has "${bin}submit${end}" || has "${bin}compact${seg}--apply" || has "${bin}graph[[:space:]]+(merge|reject|rebuild)${end}"; then

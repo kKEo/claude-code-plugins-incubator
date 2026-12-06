@@ -12,8 +12,12 @@ source "$(dirname "$0")/lib.sh"
 log=$(state_file) || exit 0
 [[ -f "$log" ]] || exit 0
 
-# Only events after the last 'recorded' or 'nudged' marker count.
-recent=$(awk '$1 == "recorded" || $1 == "nudged" { buf = ""; next } { buf = buf $0 "\n" } END { printf "%s", buf }' "$log")
+# Only events after the last 'recorded' or 'nudged' marker count. An 'asked'
+# marker (memors inquire) settles the misses before it, not the fetches.
+recent=$(awk -F'\t' '$1 == "recorded" || $1 == "nudged" { n = 0; next }
+  $1 == "asked" { m = 0; for (i = 1; i <= n; i++) if (kind[i] != "empty") { m++; kind[m] = kind[i]; line[m] = line[i] } n = m; next }
+  { n++; kind[n] = $1; line[n] = $0 }
+  END { for (i = 1; i <= n; i++) print line[i] }' "$log")
 [[ -z "$recent" ]] && exit 0
 
 fetches=$(grep -c '^fetch' <<<"$recent" || true)
@@ -27,8 +31,11 @@ parts=()
 (( empties )) && parts+=("${empties} memors search(es) that found nothing")
 summary=$(IFS=';'; printf '%s' "${parts[*]}" | sed 's/;/ and /')
 
+ask=""
+(( empties )) && ask=" If an answer was not found and is worth having, record the question with the memors inquire tool, so a client that can reach the sources adds it."
+
 sources=$(awk -F'\t' '$1 == "fetch" { print "- " $2 } $1 == "empty" { print "- memors miss: " $2 }' <<<"$recent" | sort -u | head -5)
 
-emit_context Stop "memors: this session made ${summary} but recorded nothing in the knowledge base. If an answer was found, ingest the source (with source.uri) or remember the fact (with evidence_uri) so the next session can find it. Skip this if nothing durable was learned.
+emit_context Stop "memors: this session made ${summary} but recorded nothing in the knowledge base. If an answer was found, ingest the source (with source.uri) or remember the fact (with evidence_uri) so the next session can find it. Skip this if nothing durable was learned.${ask}
 ${sources}"
 exit 0

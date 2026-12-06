@@ -31,7 +31,7 @@
         ]
       },
       {
-        "matcher": "WebFetch|WebSearch|mcp__.*memors.*__(search|remember|ingest)",
+        "matcher": "WebFetch|WebSearch|mcp__.*memors.*__(search|remember|ingest|inquire)",
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" track", "timeout": 5 }
         ]

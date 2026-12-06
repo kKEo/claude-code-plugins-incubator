@@ -6,11 +6,11 @@ Hooks that run the [memors-mcp](https://github.com/kKEo/memors) knowledge-base l
 
 | SKILL.md step | Hook | Script | Effect |
 |---|---|---|---|
-| Orient once | `SessionStart` (startup, resume, clear, compact) | `orient` | Injects `export --index` (≤ 8 KB), whether search is keyword-only, queued jobs and the open lint count. It runs again after `/compact`, so the index survives compaction. |
-| Trust is the human's | `PreToolUse` `Bash` | `guard-cli` | **Denies** the CLI calls that write: `memors-mcp ingest/remember/forget/trust promote/trust demote`, `submit`, `compact --apply`, `graph merge/reject/rebuild`, maintenance (`migrate`, `verify --repair`, `backfill`, `reindex`, `model pull/use/redownload`, `log prune`, `http-token`) and `sqlite3` in a command that names the KB folder. The binary may be `memors-mcp` under any path or `$MEMORS_BIN`. CLI writes are stored at trust `user`, and the CLI has none of the MCP tools' limits. Reads such as `search`, `read`, `status`, `ls` and `lint` stay allowed. |
+| Orient once | `SessionStart` (startup, resume, clear, compact) | `orient` | Injects `export --index` (≤ 8 KB), whether search is keyword-only, queued jobs, the open lint count and the open questions (with how many are for this client as a registered expert). It runs again after `/compact`, so the index survives compaction. |
+| Trust is the human's | `PreToolUse` `Bash` | `guard-cli` | **Denies** the CLI calls that write: `memors-mcp ingest/remember/forget/trust promote/trust demote`, `inquire`, `expert add/remove`, `submit`, `compact --apply`, `graph merge/reject/rebuild`, maintenance (`migrate`, `verify --repair`, `backfill`, `reindex`, `model pull/use/redownload`, `log prune`, `http-token`) and `sqlite3` in a command that names the KB folder. The binary may be `memors-mcp` under any path or `$MEMORS_BIN`. CLI writes are stored at trust `user`, and the CLI has none of the MCP tools' limits. Reads such as `search`, `read`, `status`, `ls` and `lint` stay allowed. |
 | Don't re-derive | `PostToolUse` `WebFetch` | `check-known-source` | If the fetched URL is already ingested, points at its `memo://doc/...` address. |
-| Record what you found | `PostToolUse` `WebFetch\|WebSearch\|mcp__*memors*__(search\|remember\|ingest)` | `track` | Logs web fetches, empty memors searches and write-backs to `$TMPDIR/memors-hooks/<session>.log`, one line each. Calls made inside a subagent are not logged, because the reminder goes to the main agent. Prints nothing. |
-| Record what you found | `Stop` | `nudge-remember` | Sends one non-blocking reminder when the session fetched or missed but recorded nothing since the last nudge or write. |
+| Record what you found | `PostToolUse` `WebFetch\|WebSearch\|mcp__*memors*__(search\|remember\|ingest\|inquire)` | `track` | Logs web fetches, empty memors searches, write-backs and questions asked to `$TMPDIR/memors-hooks/<session>.log`, one line each. Calls made inside a subagent are not logged, because the reminder goes to the main agent. Prints nothing. |
+| Record what you found | `Stop` | `nudge-remember` | Sends one non-blocking reminder when the session fetched or missed but recorded nothing since the last nudge or write. A miss followed by `inquire` counts as handled; for other misses the reminder suggests `inquire`. |
 | Search, then read | `UserPromptSubmit` (opt-in) | `recall` | With *Prompt recall* on in `/config` (or `MEMORS_HOOK_RECALL=1`), injects up to 3 keyword-matched `memo://` addresses for the prompt. |
 
 The plugin also bundles:
@@ -116,6 +116,7 @@ The hooks work with any memors server, so the usual choices are:
 | `MEMORS_BIN` | `memors-mcp` on `PATH` | MCP server command and hooks |
 | `MEMORS_HOOK_RECALL` | `0` | `recall`: `1` turns prompt recall on even when the *Prompt recall* setting is off |
 | `MEMORS_HOOK_INDEX_BYTES` | the *Index size limit* setting | `orient`: size cap for the injected index; overrides the setting when set |
+| `MEMORS_HOOK_ACTOR` | `claude-code` | `orient`: the client name used to count the open questions this client is the registered expert for (the name given to `expert add --actor`) |
 
 If you registered memors yourself (`claude mcp add memors ...`), keep *Start the memors MCP server* off. Otherwise the tools show up twice. The hooks work with either server name and read the knowledge base the marker names, whichever server writes it.
 

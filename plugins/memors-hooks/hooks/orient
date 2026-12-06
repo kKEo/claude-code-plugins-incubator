@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SessionStart hook: the "orient once" step of the memors loop, done for the model.
 # Injects the knowledge-base index (export --index), whether search is degraded,
-# and how many lint findings are open. Also fires after /compact (source=compact)
+# how many lint findings are open, and how many open questions wait for an
+# answer (and how many of them this client is the registered expert for). Also fires after /compact (source=compact)
 # so the index survives context compaction. Read-only: never migrates or writes.
 
 set -uo pipefail
@@ -39,6 +40,21 @@ fi
 findings=$(kb lint --json | jq 'length' 2>/dev/null || true)
 if [[ -n "$findings" && "$findings" != 0 ]]; then
   notes+=("${findings} lint findings open — call compact when time allows and submit with dry_run first")
+fi
+
+# Open questions: what somebody looked for and did not find. --for counts the
+# ones a human registered this client for (memors-mcp expert add); the name is
+# the one the client gives the server. A memors-mcp without the command prints
+# nothing, and the note is left out.
+actor="${MEMORS_HOOK_ACTOR:-claude-code}"
+questions=$(kb questions --json | jq 'length' 2>/dev/null || true)
+if [[ -n "$questions" && "$questions" != 0 ]]; then
+  mine=$(kb questions --for "$actor" --json | jq 'length' 2>/dev/null || true)
+  if [[ -n "$mine" && "$mine" != 0 ]]; then
+    notes+=("${questions} open question(s), ${mine} for you as the registered expert — call compact, add the answer from the sources you can reach (ingest, remember), then submit(item_id, answer: [addresses]) with dry_run first")
+  else
+    notes+=("${questions} open question(s) wait for a client that can reach the sources (compact with kinds: [\"question\"] lists them)")
+  fi
 fi
 
 msg="memors knowledge base '${MEMORS_KB}' is available. Search it before re-deriving or re-fetching; record what you learn with remember (with evidence_uri) or ingest."

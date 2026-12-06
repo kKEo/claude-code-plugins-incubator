@@ -6,7 +6,7 @@ description: How to use the memors-mcp knowledge base tools well. Search then re
 # Using the memors-mcp knowledge base
 
 memors-mcp is a local, explainable knowledge base. Everything in it was put there by you, by
-another agent, or by the human; nothing is fetched by the server. Seven tools, one loop.
+another agent, or by the human; nothing is fetched by the server. Eleven tools, one loop.
 
 ## The loop
 
@@ -21,7 +21,8 @@ another agent, or by the human; nothing is fetched by the server. Seven tools, o
    `truncated: 12` and `narrow_hint: scope.version` is telling you how.
 4. **Trust the abstention.** An empty result with a `reason` means the knowledge base has nothing
    on this; do not retry with synonyms more than once. Record the answer with `ingest` or
-   `remember` once you find it elsewhere, so the next session does not repeat the search.
+   `remember` once you find it elsewhere, so the next session does not repeat the search. When
+   you cannot find it, record the question with `inquire` (see below).
 5. **Use `exclude_ids` on the second page.** The server is stateless; pass the addresses you have
    already read and the next call skips them.
 
@@ -47,6 +48,23 @@ it for the follow-ups too.
 sees the excerpt, the source and the target level and accepts or declines; you never answer that
 dialog. On other clients the result carries a CLI command for the human to run. If the result says
 `applied: false`, say so and move on.
+
+## When something is missing
+
+If a search finds nothing, the answer is worth having, and you cannot look it up yourself, call
+`inquire(question, context, namespace, tried)`. Write one question, say in `context` what you
+need it for, and list in `tried` the searches that found nothing. The question waits until a
+client that can reach the sources answers it. Asking what is already open adds your ask to it;
+asking what was answered before returns the addresses of the answer. Then carry on, and tell
+the human what the knowledge base lacks. Do not use `inquire` for what you can fetch and
+`ingest` yourself.
+
+If `status` reports `questions_for_you`, a human registered you as the expert for a namespace:
+you can reach its sources. Call `compact` (your questions come first; `kinds: ["question"]`
+lists everyone's). For each one, find the answer in the sources, `ingest` the document or
+`remember` the facts with `evidence_uri`, then `submit(item_id, answer: [those addresses])`,
+with `dry_run: true` first. Leave a question open when you cannot reach a source; use
+`skip: true` with a `reason` only when the question should not be answered at all.
 
 ## Tidying (compaction)
 
@@ -92,16 +110,18 @@ falling back to the CLI.
 - **The knowledge base is the project's.** Its name comes from the `.memors-kb` file at the
   project root (else `MEMORS_KB`, else `default`), for the server and the hooks alike. If the
   session start says the project has no marker, suggest one to the human; never create it.
-- **Orient is done.** At session start (and after `/compact`) the index, search state and open
-  lint count are injected as context. Call `status` only if you need more than that.
+- **Orient is done.** At session start (and after `/compact`) the index, search state, open
+  lint count and open questions (with how many are for you) are injected as context. Call `status` only if you need more than that.
 - **Already-fetched sources are flagged.** After a `WebFetch` of a URL that is already ingested,
   you get its `memo://doc/...` address. Read the stored copy next time; ingest again only if the
   page changed.
 - **Unrecorded findings are nudged.** If you fetch from the web or a `search` comes back empty and
-  you end the turn without `remember`/`ingest`, you get one reminder. Ignore it when nothing durable
+  you end the turn without `remember`/`ingest`, you get one reminder; a miss you recorded with
+  `inquire` is not counted. Ignore it when nothing durable
   was learned. What a subagent fetches is not counted.
 - **The CLI is the human's channel.** `memors-mcp ingest|remember|forget|trust promote|demote`
-  run from Bash are denied: CLI writes are stored as trust `user`. So are `submit`,
+  run from Bash are denied: CLI writes are stored as trust `user`. So are `inquire`,
+  `expert add|remove`, `submit`,
   `compact --apply`, `graph merge|reject|rebuild` and maintenance (`migrate`, `verify --repair`,
   `backfill`, `reindex`, `model pull|use`, `log prune`, `http-token`). Use the MCP tools, or
   tell the human the command. Reads (`search`, `read`, `status`, `ls`, `lint`) stay allowed.

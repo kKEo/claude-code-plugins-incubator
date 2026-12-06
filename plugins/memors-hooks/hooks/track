@@ -3,6 +3,7 @@
 #   fetch <url>     WebFetch / WebSearch — knowledge came from outside the KB
 #   empty <query>   memors search abstained — the KB had nothing on this
 #   recorded        memors remember / ingest — something was written back
+#   asked           memors inquire — the misses so far were recorded as a question
 # Tool calls made inside a subagent are not logged: the Stop reminder goes to
 # the main agent, which never saw what the subagent fetched.
 # Never prints anything.
@@ -23,6 +24,8 @@ case "$tool" in
     printf 'fetch\tsearch: %s\n' "$(hook_line '.tool_input.query')" >>"$log" ;;
   mcp__*memors*__remember | mcp__*memors*__ingest)
     printf 'recorded\n' >>"$log" ;;
+  mcp__*memors*__inquire)
+    printf 'asked\n' >>"$log" ;;
   mcp__*memors*__search)
     # The MCP tool_response shape is not standardised: find the search JSON
     # anywhere in it, as an object or as a JSON string inside a text block.
