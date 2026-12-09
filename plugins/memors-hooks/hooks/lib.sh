@@ -24,13 +24,23 @@ hook_line() {
 MEMORS=$(resolve_memors) || exit 0
 
 # The knowledge base for this project: the .memors-kb marker nearest to the
-# project directory, then $MEMORS_KB, then "default". The project directory
+# project directory, then the memors server registered for the project (when
+# the plugin's own server is off), then $MEMORS_KB, then "default". The project directory
 # comes first, as in hooks/serve, so the hooks read the file the plugin's
 # server writes: the session's working directory (.cwd in the hook input)
 # changes after a cd and is only used when no marker is found above the
 # project directory. Exported for every memors-mcp call below.
 MEMORS_KB_SOURCE=""
 resolve_kb "${CLAUDE_PROJECT_DIR:-}" "$(hook_field '.cwd')" "$PWD"
+# With the plugin's server off, the session's memors tools come from a server
+# registered with Claude Code. Without a marker, read that server's knowledge
+# base and not $MEMORS_KB or "default", which it may never write to.
+if [[ "$MEMORS_KB_SOURCE" != marker ]] && ! option_on MCP_SERVER false; then
+  if _kb=$(server_kb "${CLAUDE_PROJECT_DIR:-}" "$(hook_field '.cwd')" "$PWD"); then
+    MEMORS_KB=$_kb
+    MEMORS_KB_SOURCE=server
+  fi
+fi
 export MEMORS_KB
 
 # Run a read-only CLI command; the server logs to stderr, so drop it.

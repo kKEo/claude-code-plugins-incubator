@@ -48,7 +48,7 @@ read_marker() {
 # resolve_kb <dir>... — set MEMORS_KB to the knowledge-base name for a
 # project: the nearest marker above the first directory that has one, else
 # $MEMORS_KB as given, else "default". MEMORS_KB_SOURCE says which: marker,
-# env or default. Sets variables (no subshell) so callers see both.
+# env or default (the hooks add "server", see server_kb and lib.sh). Sets variables (no subshell) so callers see both.
 resolve_kb() {
   local d m name
   for d in "$@"; do
@@ -67,6 +67,52 @@ resolve_kb() {
   fi
   MEMORS_KB=default
   MEMORS_KB_SOURCE=default
+}
+
+# server_kb <dir>... — print the knowledge base of the memors server that
+# Claude Code has registered for the project, or fail. This is the file the
+# session's memors tools write to when the plugin's own server is off. Needs jq.
+#
+# Registrations are read where Claude Code keeps them, nearest scope first:
+# local (projects.<dir>.mcpServers in ~/.claude.json), project (<dir>/.mcp.json),
+# then user (mcpServers in ~/.claude.json). An HTTP entry is matched by URL
+# against the records every running `memors-mcp serve --http` leaves in
+# $MEMORS_HOME/run, which name its knowledge base; the server's name does not
+# matter. A stdio entry that runs memors-mcp counts when it sets MEMORS_KB.
+server_kb() {
+  local cfg="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
+  local run="${MEMORS_HOME:-$HOME/.memors-mcp}/run"
+  local us=$'\x1f' fields='to_entries[] | .value
+    | [(.url // ""), ((.command // "") | split("/") | last // ""), (.env.MEMORS_KB // "")]
+    | join("\u001f")'
+  local d entries="" records="" url cmd kb rurl rkb rpid
+  for d in "$@"; do
+    [[ -n "$d" ]] || continue
+    [[ -f "$cfg" ]] && entries+=$(jq -r --arg d "$d" ".projects[\$d].mcpServers // {} | $fields" "$cfg" 2>/dev/null)$'\n'
+    [[ -f "$d/.mcp.json" ]] && entries+=$(jq -r ".mcpServers // {} | $fields" "$d/.mcp.json" 2>/dev/null)$'\n'
+  done
+  [[ -f "$cfg" ]] && entries+=$(jq -r ".mcpServers // {} | $fields" "$cfg" 2>/dev/null)$'\n'
+  compgen -G "$run/serve-*.json" >/dev/null 2>&1 \
+    && records=$(jq -r '[.url // "", .kb // "", (.pid // 0 | tostring)] | join("\u001f")' "$run"/serve-*.json 2>/dev/null)
+
+  while IFS=$us read -r url cmd kb; do
+    if [[ -n "$url" ]]; then
+      url=${url%/}; url=${url%/mcp}; url=${url/\/\/localhost/\/\/127.0.0.1}
+      kb=""
+      while IFS=$us read -r rurl rkb rpid; do
+        rurl=${rurl%/}; rurl=${rurl/\/\/localhost/\/\/127.0.0.1}
+        # A record outlives a server that was killed: only a live pid counts.
+        if [[ "$rurl" == "$url" ]] && kill -0 "$rpid" 2>/dev/null; then kb=$rkb; break; fi
+      done <<<"$records"
+    elif [[ "$cmd" != memors-mcp ]]; then
+      kb=""
+    fi
+    if [[ "$kb" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+      printf '%s' "$kb"
+      return 0
+    fi
+  done <<<"$entries"
+  return 1
 }
 
 # option_on <KEY> <default> — whether a boolean /config option is on. Claude

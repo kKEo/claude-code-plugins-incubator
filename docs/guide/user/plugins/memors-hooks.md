@@ -12,7 +12,7 @@ With a memors server running (the plugin's own, turned on in `/config`, or one y
 search the knowledge base for our retry policy
 ```
 
-To give a project its own knowledge base, put the name in a `.memors-kb` file at the project root. The bundled server reads the file once, when it starts: after adding or changing it, reconnect the server in `/mcp` or restart Claude Code.
+If you registered a memors server for the project yourself and left the bundled one off, the hooks read the knowledge base that server serves; you do not have to name it. To give a project its own knowledge base, put the name in a `.memors-kb` file at the project root. The file wins over a registered server. The bundled server reads the file once, when it starts: after adding or changing it, reconnect the server in `/mcp` or restart Claude Code.
 
 ## When the knowledge base has no answer
 

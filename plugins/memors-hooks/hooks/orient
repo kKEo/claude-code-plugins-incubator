@@ -20,6 +20,13 @@ if [[ "$status" == *"No knowledge base named"* ]]; then
 fi
 
 if [[ "$status" == *"needs migration"* ]]; then
+  # Nobody chose 'default' here and the plugin's server is off, so the session's
+  # memors tools, if any, come from another server with its own knowledge base.
+  # A note for when the human asks, not something to report.
+  if [[ "$MEMORS_KB_SOURCE" == default ]] && ! option_on MCP_SERVER false; then
+    emit_context SessionStart "For reference only, no action needed: this project has no .memors-kb marker, so the memors hooks looked at the shared 'default' knowledge base. It is on an older schema, so the hooks add no index to this session. Memors tools provided by another server use that server's own knowledge base and are not affected. Do not bring this up or put it in summaries; mention it only if the human asks about memors or these hooks. They can then add a .memors-kb marker that names the project's knowledge base, or run: MEMORS_KB=default memors-mcp migrate"
+    exit 0
+  fi
   emit_context SessionStart "memors knowledge base '${MEMORS_KB}' is on an older schema and cannot be read until it is migrated. Tell the human to run: MEMORS_KB=${MEMORS_KB} memors-mcp migrate"
   exit 0
 fi
@@ -61,7 +68,7 @@ msg="memors knowledge base '${MEMORS_KB}' is available. Search it before re-deri
 if [[ "$MEMORS_KB_SOURCE" == default ]]; then
   notes+=("no .memors-kb marker in the project, so this is the shared 'default' knowledge base; tell the human if the project should have one of its own")
 fi
-if ! option_on MCP_SERVER false; then
+if [[ "$MEMORS_KB_SOURCE" != server ]] && ! option_on MCP_SERVER false; then
   notes+=("this plugin's memors server is off, so if no memors tools are available, tell the human to turn on 'Start the memors MCP server' in /config or register memors themselves")
 fi
 if (( ${#notes[@]} )); then

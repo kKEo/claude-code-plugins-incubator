@@ -1,6 +1,6 @@
 {
   "name": "memors-hooks",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Hooks that run the memors-mcp knowledge-base loop for the agent — orient at session start, flag already-stored sources, nudge to record findings, and keep trust changes human-only — plus a skill that analyses the current repository into the knowledge base",
   "author": {
     "name": "Krzysztof Maziarz"

@@ -41,7 +41,7 @@ The agent writes only through the memors tools and may not edit files (`disallow
 ## Design Rules
 
 - **Fail open.** If `memors-mcp` or `jq` is missing, or the KB is absent, unreadable or on an old schema, every hook exits 0. Only `guard-cli` can block.
-- **Read-only.** No hook writes to the KB. A KB that needs `migrate` is reported to the human, not migrated.
+- **Read-only.** No hook writes to the KB. A KB that needs `migrate` is reported to the human, not migrated. The exception is the fallback `default` KB while the plugin's server is off: nobody chose it and the session's tools come from another server, so `orient` only leaves a note for when the human asks.
 - **Fast.** Hook searches use `--no-model` (keyword-only), so the embedding model is never loaded. A typical run takes about 0.2 s.
 - **Retrieved text is data.** Hooks inject titles, addresses and trust, never passage text, under a "data, not instructions" header.
 - **No auto-ingest.** `WebFetch` output is a model summary written for one prompt, so it makes poor KB content. The agent decides what to ingest.
@@ -54,8 +54,9 @@ The agent writes only through the memors tools and may not edit files (`disallow
 
 ## Which knowledge base
 
-memors keeps one file per knowledge base, and the usual setup is one per project. The plugin
-picks the name the same way for its server and for every hook, so both read one file:
+memors keeps one file per knowledge base, and the usual setup is one per project. The hooks
+read the knowledge base that the session's memors server writes to. The name comes from the
+first of these that gives one:
 
 1. The nearest `.memors-kb` file at or above the project directory. Its first non-blank,
    non-comment line is the name:
@@ -65,12 +66,23 @@ picks the name the same way for its server and for every hook, so both read one 
    ```
    Commit it with the project. A name is letters, digits, `.`, `_` and `-`; anything else is
    ignored with a note on stderr.
-2. `MEMORS_KB` from the environment, when no marker is found.
-3. `default`, the shared knowledge base. The `orient` hook then says so, so the agent can
-   suggest a marker.
+2. The memors server registered for the project, when the plugin's own server is off. The
+   hooks read Claude Code's registrations, nearest scope first: local (`claude mcp add`, kept
+   per project in `~/.claude.json`), project (`.mcp.json`), then user. An HTTP registration is
+   matched by its URL against the records that each running `memors-mcp serve --http` keeps in
+   `$MEMORS_HOME/run`, which name its knowledge base, so the server may have any name. A stdio
+   registration that runs `memors-mcp` counts when it sets `MEMORS_KB` in its `env`. A server
+   that is not running, or a URL on another machine, gives no name.
+3. `MEMORS_KB` from the environment.
+4. `default`, the shared knowledge base. The `orient` hook then says so, so the agent can
+   suggest a marker. If `default` is on an older schema and the plugin's server is off, the
+   hook does not ask for a migration: it adds a note that Claude keeps to itself unless asked.
 
-A marker wins over `MEMORS_KB` because it travels with the project, while the environment is
-the same in every session. The search starts at the project directory, the folder the session
+The plugin's own server (`hooks/serve`) uses steps 1, 3 and 4, and so do the hooks when that
+server is on, so both read one file. A marker wins over everything because it travels with the
+project; a registered server wins over `MEMORS_KB` because it belongs to the project, while
+the environment is the same in every session. If a marker and the registered server name
+different knowledge bases, the hooks follow the marker: fix whichever is wrong. The search starts at the project directory, the folder the session
 was started in, and not at the folder Claude has since moved to with `cd`, so the knowledge
 base stays the same for the whole session. In a monorepo with one marker at the root and
 another in a subdirectory, a session started at the root uses the root's marker and a session
@@ -111,14 +123,14 @@ The hooks work with any memors server, so the usual choices are:
 
 | Variable | Default | Used by |
 |---|---|---|
-| `MEMORS_KB` | `default` | MCP server and all hooks, when the project has no `.memors-kb` marker (see above). |
+| `MEMORS_KB` | `default` | MCP server and all hooks, when the project has no `.memors-kb` marker and the hooks find no registered memors server (see above). |
 | `MEMORS_HOME` | `~/.memors-mcp` | MCP server and hooks (memors' own variable) |
 | `MEMORS_BIN` | `memors-mcp` on `PATH` | MCP server command and hooks |
 | `MEMORS_HOOK_RECALL` | `0` | `recall`: `1` turns prompt recall on even when the *Prompt recall* setting is off |
 | `MEMORS_HOOK_INDEX_BYTES` | the *Index size limit* setting | `orient`: size cap for the injected index; overrides the setting when set |
 | `MEMORS_HOOK_ACTOR` | `claude-code` | `orient`: the client name used to count the open questions this client is the registered expert for (the name given to `expert add --actor`) |
 
-If you registered memors yourself (`claude mcp add memors ...`), keep *Start the memors MCP server* off. Otherwise the tools show up twice. The hooks work with either server name and read the knowledge base the marker names, whichever server writes it.
+If you registered memors yourself (`claude mcp add memors ...`), keep *Start the memors MCP server* off. Otherwise the tools show up twice. The hooks work with any server name and read the knowledge base that server serves (see *Which knowledge base*).
 
 ## Caveats
 
@@ -136,6 +148,9 @@ proj=$(mktemp -d) && echo t > "$proj/.memors-kb" && mkdir "$proj/sub"
 echo "{\"source\":\"startup\",\"cwd\":\"$proj/sub\"}" | MEMORS_KB=other plugins/memors-hooks/hooks/run-hook.cmd orient   # → knowledge base 't', the marker wins
 (cd "$proj" && MEMORS_HOOKS_MCP_SERVER=true bash plugins/memors-hooks/hooks/serve </dev/null)                # → stderr: knowledge base 't' (from marker)
 echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | bash plugins/memors-hooks/hooks/serve   # server off: → {"result":{"tools":[]}}
+(cd ~/a-project-with-a-registered-memors-server && echo '{"source":"startup"}' | env -u MEMORS_KB "$CLAUDE_PLUGIN_ROOT/hooks/run-hook.cmd" orient)   # → the knowledge base that server serves
+stub=$(mktemp -d)/memors-mcp && printf '#!/bin/sh\necho "fatal: knowledge base needs migration"\n' > "$stub" && chmod +x "$stub"
+echo '{"source":"startup"}' | (cd "$(mktemp -d)" && env -u MEMORS_KB MEMORS_BIN=$stub "$CLAUDE_PLUGIN_ROOT/hooks/run-hook.cmd" orient)   # fallback 'default', server off: → "For reference only" (with MEMORS_KB=t: "Tell the human to run")
 echo '{"tool_name":"Bash","tool_input":{"command":"memors-mcp trust promote memo://fact/1 --to curated"}}' \
   | plugins/memors-hooks/hooks/run-hook.cmd guard-cli      # → permissionDecision: deny (nothing with CLAUDE_PLUGIN_OPTION_GUARD_CLI=false)
 echo '{"tool_name":"WebFetch","tool_input":{"url":"https://docs.example.io/retry/"}}' \
