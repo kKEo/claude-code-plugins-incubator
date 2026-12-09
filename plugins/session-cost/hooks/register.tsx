@@ -16,7 +16,7 @@ import {
   sumDays,
 } from './days'
 import { CACHE_READ_RAMP, CACHE_WRITE_RAMP, clockTime, count, duration, durationBar, heatColor, heatLevel, padEnd, padStart, percent, shortModel, stamp, toolList, ttlLabel, usd } from './format'
-import { EMPTY_LEDGER, addRow, appendRow, applyLedger, applySplit, cacheHit, emptyTotals, sessionSpend, tokenSum } from './ledger'
+import { EMPTY_LEDGER, addRow, appendRow, applyLedger, applySplit, cacheHit, carriedLedger, emptyTotals, sessionSpend, shownUsd, tokenSum, totalsFromSummary } from './ledger'
 import { estimate, priceOf } from './pricing'
 import { addToStats, applySplitToStats, emptyStats, summarize } from './stats'
 import { findSplit, transcriptPath } from './ttl'
@@ -39,6 +39,7 @@ const ledger = atom({ plugin: 'session-cost', key: 'ledger' } as const, EMPTY_LE
 const view = atom({ plugin: 'session-cost', key: 'view' } as const, 'requests' as CostView)
 const days = atom({ plugin: 'session-cost', key: 'days' } as const, {} as DayMap)
 const stats = atom({ plugin: 'session-cost', key: 'stats' } as const, emptyStats())
+const owner = atom({ plugin: 'session-cost', key: 'owner' } as const, '')
 
 type Engine = EngineInterface
 
@@ -67,6 +68,49 @@ async function ledgerUsd($: Engine): Promise<number | undefined> {
     return (await $.session.usage()).cost?.usd
   } catch {
     return undefined
+  }
+}
+
+/** Empties the live state; the pane's view and the state's owner stay. */
+async function clearState($: Engine): Promise<void> {
+  await update($, requests, () => [])
+  await update($, totals, () => emptyTotals())
+  await update($, days, () => ({}))
+  await update($, stats, () => emptyStats())
+  await update($, ledger, () => EMPTY_LEDGER)
+}
+
+/**
+ * Ties the live state to the current session; call inside `serial`, before a request is
+ * sent, so /cost does not hold that request yet. State another session left is dropped.
+ * A state with no request yet goes on from the session's saved summary: a restarted
+ * process (a resume) starts empty, and would otherwise save over what the session had
+ * already counted, losing its earlier requests, days and spend.
+ */
+async function adopt($: Engine): Promise<void> {
+  try {
+    const id = await $.session.id()
+    const mine = (await read($, owner)) ?? ''
+    // '' is a state kept from before owners were: it is this session's.
+    const isOthers = mine !== id && mine !== ''
+    if (isOthers) await clearState($)
+    if (mine !== id) await update($, owner, () => id)
+    if (((await read($, totals)) ?? emptyTotals()).requests > 0) return
+    const saved = (await $.store.get(STORE_PREFIX + id)) as SessionSummary | null | undefined
+    const isSaved = saved !== null && saved !== undefined && typeof saved.requests === 'number' && saved.requests > 0
+    if (!isSaved && !isOthers) return
+    const now = (await ledgerUsd($)) ?? 0
+    if (!isSaved) {
+      // Another session's place taken with nothing saved: what /cost holds now is no request's of ours.
+      await update($, ledger, () => ({ lastUsd: now, sessionUsd: now, pending: [] }))
+      return
+    }
+    await update($, totals, () => totalsFromSummary(saved))
+    await update($, days, () => summaryDays(saved))
+    // The spend carried counts on, whether /cost came back with the session or started over.
+    await update($, ledger, () => carriedLedger(now, saved.ledgerUsd))
+  } catch {
+    // Carrying history over is a convenience; recording goes on from what is there.
   }
 }
 
@@ -162,7 +206,7 @@ async function refreshStatus($: Engine): Promise<void> {
     $.ui.status(undefined)
     return
   }
-  $.ui.status(`${usd(l?.sessionUsd ?? t.ledgerUsd)} · ${t.requests} req · ${count(tokenSum(t))} tok`)
+  $.ui.status(`${usd(l ? shownUsd(l) : t.ledgerUsd)} · ${t.requests} req · ${count(tokenSum(t))} tok`)
 }
 
 // ── history across sessions ──────────────────────────────────────────────────
@@ -186,6 +230,7 @@ async function saveSummary($: Engine, sessionId?: string): Promise<void> {
         output: t.output,
         cacheRead: t.cacheRead,
         cacheWrite: t.cacheWrite,
+        totals: t,
       }
       await $.store.set(STORE_PREFIX + id, summary)
     })
@@ -299,6 +344,7 @@ export const register: Register = (on, options) => {
     })
     // A session recorded before days were kept: split what its rows still show by day.
     await serial(async () => {
+      await adopt($)
       const [d, t, rows] = await Promise.all([read($, days), read($, totals), read($, requests)])
       if ((!d || Object.keys(d).length === 0) && t && t.requests > 0) {
         const filled = backfillDays(rows ?? [], t, await $.clock.now())
@@ -322,6 +368,7 @@ export const register: Register = (on, options) => {
   on('turn.step', async function* ($, e, next) {
     let startedAt = 0
     try {
+      await serial(() => adopt($))
       startedAt = await $.clock.now()
     } catch {
       startedAt = 0
@@ -376,6 +423,7 @@ export const register: Register = (on, options) => {
   })
 
   on('session.compact', async ($, e, next) => {
+    await serial(() => adopt($))
     const startedAt = await $.clock.now()
     const ran = await next(e)
     try {
@@ -407,20 +455,16 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     const ran = await next(e)
     if (inFlight === 0) await settleLedger($)
-    if (e.agentId === undefined) await saveSummary($)
+    // A subagent's end too: one in the background may end after the main turn did.
+    await saveSummary($)
     return ran
   })
 
   on('session.end', async ($, e, next) => {
     await saveSummary($, e.sessionId)
-    if (e.reason === 'clear') {
-      await serial(async () => {
-        await update($, requests, () => [])
-        await update($, totals, () => emptyTotals())
-        await update($, days, () => ({}))
-        await update($, stats, () => emptyStats())
-        await update($, ledger, () => EMPTY_LEDGER)
-      })
+    // The process goes on under another session id: what it holds is not that session's.
+    if (e.reason === 'clear' || e.reason === 'resume') {
+      await serial(() => clearState($))
       $.ui.status(undefined)
     }
     return next(e)
@@ -473,7 +517,7 @@ export const register: Register = (on, options) => {
     }
     const [t, l] = await Promise.all([read($, totals), read($, ledger)])
     const below = await next(e)
-    const spent = usd(l?.sessionUsd ?? t?.ledgerUsd ?? 0)
+    const spent = usd(l ? shownUsd(l) : (t?.ledgerUsd ?? 0))
     const chip = (
       <Box key="session-cost-chip" flexDirection="row" gap={1}>
         <Text dimColor>
@@ -497,7 +541,7 @@ export const register: Register = (on, options) => {
     const t = t0 ?? emptyTotals()
     // A view kept by an older version falls back: the removed Version tab to Requests, Days to History.
     const mode = shownView(v)
-    const sessionUsd = l?.sessionUsd ?? t.ledgerUsd
+    const sessionUsd = l ? shownUsd(l) : t.ledgerUsd
     const unattributed = sessionUsd - t.ledgerUsd
 
     const tabs = (

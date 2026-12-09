@@ -76,7 +76,11 @@ export type Ledger = {
   sessionUsd: number
   /** Seqs of rows waiting for their ledger share. */
   pending: number[]
-  /** The /cost total when `/session-cost reset` last ran; spend up to it is not this session's history. */
+  /**
+   * What to take off the /cost total to get this session's spend: the total when
+   * `/session-cost reset` last ran, or, once a saved summary was carried into a restarted
+   * process, the total then less the spend carried (negative when /cost itself started over).
+   */
   resetUsd?: number
 }
 
@@ -157,11 +161,15 @@ export type SessionSummary = Tokens & {
   requests: number
   /** The session split by day; absent on summaries saved before days were kept. */
   days?: DayMap
+  /** The running sums whole (by kind, by model), for a restarted process to go on from; absent on older summaries. */
+  totals?: Totals
 }
 
 declare module 'claude-code' {
   interface PluginState {
     'session-cost': {
+      /** The session id the rest of this state belongs to; '' before the first session was seen. */
+      owner: string
       requests: RequestRow[]
       totals: Totals
       ledger: Ledger

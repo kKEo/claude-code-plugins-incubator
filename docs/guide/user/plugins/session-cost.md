@@ -25,7 +25,7 @@ The numbers match the picture.
 
 1. **Record it.** When a model request ends, the mod notes the model, where the request came from, how long it took and its token counts.
 2. **Cost it.** It gives the request its share of the increase in the `/cost` total, and an estimate from list prices.
-3. **Add it up** into totals per session, per model and per calendar day. The totals are saved in the plugin's store and drawn in the pane, the status line and the chip.
+3. **Add it up** into totals per session, per model and per calendar day. The totals are saved in the plugin's store and drawn in the pane, the status line and the chip. A session you resume later goes on from its saved totals, so its earlier requests, days and spend stay counted.
 
 ## Details
 
