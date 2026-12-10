@@ -50,6 +50,7 @@ function engine(on: On, store: Record<string, unknown> = {}) {
   // A test adds what the engine reports beside the cost (context, promptCache).
   on('session.usage', () => ({ value: { startedAt: 0, rateLimits: [], cost: { usd: state.usd }, ...state.usage } as never }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
   // The engine's own band beneath the plugin: empty.
   on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
     const { Box } = $.ui.resolve(e)
@@ -221,6 +222,132 @@ test('a reset with no request after it leaves nothing in history', async ($, on)
   await ui.press({ key: 'view:history' })
   expect(await ui.find({ type: 'Text', text: /This session/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /sess-1/ })).toBe(undefined)
+  await ui.unmount()
+})
+
+/** A summary sess-1 saved in an earlier process: ten requests on Wed 13 Jan 2027. */
+function savedSummary(ledgerUsd: number) {
+  const counts = { input: 1000, output: 500, cacheRead: 90_000, cacheWrite: 3000 }
+  return {
+    ...counts,
+    startedAt: new Date(2027, 0, 13, 9).getTime(),
+    lastAt: new Date(2027, 0, 13, 10).getTime(),
+    ledgerUsd,
+    estUsd: 0.4,
+    requests: 10,
+    days: { '2027-01-13': { ...counts, requests: 10, estUsd: 0.4, ledgerUsd, otherUsd: 0 } },
+  }
+}
+
+const turnDone = { turnId: 'turn-1', answer: 'done', durationMs: 10, isAborted: false, reason: 'answer' } as const
+
+test('a restarted session goes on from its saved summary: earlier requests, days and spend stay', async ($, on) => {
+  // /cost came back with the session: it reads the 0.50 the summary holds.
+  const { state } = engine(on, { 'session:sess-1': savedSummary(0.5) })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await $.turn.complete(turnDone)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /\$0\.520/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /11 req/ })).toBeDefined()
+  // The new request numbers on from the ten before it; nothing is left unattributed.
+  expect(await ui.find({ type: 'Text', text: /#11 / })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /unattributed/ })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: /Showing the newest 1 of 11/ })).toBeDefined()
+  await ui.press({ key: 'view:history' })
+  expect((await ui.find({ type: 'Text', text: /^This session/ }))?.text).toMatch(/\$0\.520\s+11 req/)
+  expect((await ui.find({ type: 'Text', text: /Wed 13 Jan/ }))?.text).toMatch(/\$0\.500\s+10 req/)
+  expect(await ui.find({ type: 'Text', text: /spans 2 days/ })).toBeDefined()
+  await ui.unmount()
+
+  // Seen from a later session, the saved entry holds the whole session, not the restart's part.
+  state.id = 'sess-2'
+  const later = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await later.press({ key: 'view:history' })
+  expect((await later.find({ type: 'Text', text: /sess-1/ }))?.text).toMatch(/\$0\.520\s+11 req/)
+  await later.unmount()
+})
+
+test('a restarted session whose /cost started over still counts the spend it carried', async ($, on) => {
+  const { state } = engine(on, { 'session:sess-1': savedSummary(3) })
+  state.usd = 0
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await step($, 1, 'agent-abc123')
+  await $.turn.complete(turnDone)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  // 3.00 carried + 0.02 main + 0.004 subagent.
+  expect(await ui.find({ type: 'Text', text: /\$3\.024/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /12 req/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /unattributed/ })).toBe(undefined)
+  await ui.unmount()
+
+  state.id = 'sess-2'
+  const later = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await later.press({ key: 'view:history' })
+  expect((await later.find({ type: 'Text', text: /sess-1/ }))?.text).toMatch(/\$3\.024\s+12 req/)
+  await later.unmount()
+})
+
+test('a second restart goes on from the sums saved whole, by kind and by model', async ($, on) => {
+  const { state } = engine(on, { 'session:sess-1': savedSummary(0.5) })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await step($, 1, 'agent-abc123')
+  await $.turn.complete(turnDone)
+  // The process ends; the next one starts with an empty state and the summary just saved.
+  await $.session.end({ reason: 'resume', sessionId: 'sess-1', resume: { id: 'sess-1' } })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await $.turn.complete(turnDone)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /13 req/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /main 2 · sub 1/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\$0\.544/ })).toBeDefined()
+  await ui.press({ key: 'view:models' })
+  expect(await ui.find({ type: 'Text', text: /haiku-5-5/ })).toBeDefined()
+  await ui.unmount()
+  expect(state.id).toBe('sess-1')
+})
+
+test('a subagent that ends after the main turn is saved at its own end', async ($, on) => {
+  const { state } = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await $.turn.complete(turnDone)
+  await step($, 0, 'agent-abc123')
+  await $.turn.complete({ ...turnDone, turnId: 'turn-2', agentId: 'agent-abc123' })
+
+  state.id = 'sess-2'
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'view:history' })
+  // The 0.50 spent before the mod loaded, the main request and the subagent's.
+  expect((await ui.find({ type: 'Text', text: /sess-1/ }))?.text).toMatch(/\$0\.524\s+2 req/)
+  await ui.unmount()
+})
+
+test('state another session left is dropped before the first request of the next', async ($, on) => {
+  const { state } = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await step($, 1)
+  await $.turn.complete(turnDone)
+  // The process goes on under another session id, with no end or start heard; /cost starts over.
+  state.id = 'sess-2'
+  state.usd = 0
+  await step($, 0)
+  await $.turn.complete(turnDone)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /1 req/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /#1 / })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /#2 / })).toBe(undefined)
+  await ui.press({ key: 'view:history' })
+  expect((await ui.find({ type: 'Text', text: /^This session/ }))?.text).toMatch(/\$0\.020\s+1 req/)
+  expect((await ui.find({ type: 'Text', text: /sess-1/ }))?.text).toMatch(/\$0\.540\s+2 req/)
   await ui.unmount()
 })
 

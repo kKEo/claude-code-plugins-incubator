@@ -1,4 +1,4 @@
-import type { Ledger, RequestRow, Tokens, Totals } from '../types'
+import type { Ledger, RequestRow, SessionSummary, Tokens, Totals } from '../types'
 
 /** Rows kept in state; totals keep counting past this. */
 export const MAX_ROWS = 1000
@@ -162,6 +162,38 @@ export function applyLedger(
 /** What the session spent since its last reset, by the /cost ledger. */
 export function sessionSpend(l: Ledger): number {
   return l.sessionUsd - (l.resetUsd ?? 0)
+}
+
+/**
+ * The total to show as the session's: /cost as read, or the session's spend when that is
+ * more (a restarted process whose /cost started over, with the earlier spend carried).
+ */
+export function shownUsd(l: Ledger): number {
+  return Math.max(l.sessionUsd, sessionSpend(l))
+}
+
+/**
+ * The running sums a restarted process goes on from: the saved ones whole, or, for a
+ * summary saved before they were kept, its flat counts with nothing by kind or model
+ * and the ledger shares its days still hold.
+ */
+export function totalsFromSummary(s: SessionSummary): Totals {
+  if (s.totals) return s.totals
+  return {
+    ...emptyTotals(),
+    input: s.input,
+    output: s.output,
+    cacheRead: s.cacheRead,
+    cacheWrite: s.cacheWrite,
+    requests: s.requests,
+    estUsd: s.estUsd,
+    ledgerUsd: sum(Object.values(s.days ?? {}).map(d => d.ledgerUsd)),
+  }
+}
+
+/** The ledger of a process that carries `carriedUsd` of earlier spend, with /cost reading `now`. */
+export function carriedLedger(now: number, carriedUsd: number): Ledger {
+  return { lastUsd: now, sessionUsd: now, pending: [], resetUsd: now - carriedUsd }
 }
 
 function sum(xs: readonly number[]): number {
