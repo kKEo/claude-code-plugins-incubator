@@ -126,12 +126,15 @@ Each hook exits at once when its option is off. Every hook fails open: if `memor
 | Version | `hooks/version.ts` | Reads the `version` out of a `plugin.json` text, for the pane's header |
 | Cache TTL | `hooks/ttl.ts` | Finds a request in the session's transcript file and reads how much of its cache write was a 1-hour write. Used only with the `cacheTtlSplit` option |
 | Stats | `hooks/stats.ts` | The usage profile behind the Stats tab: cost breakdown, idle gaps, request durations. Used only with the `stats` option |
+| Compact | `hooks/compact.ts` | The predictions behind the Compact tab (compacting with each model, switching now and after), the candidate models and the summarizer's prompt. Used only with the `compact` option |
 | Prices | `hooks/pricing.ts`, `hooks/format.ts` | The list-price table and the estimate; number, dollar and time formatting |
-| State contract | `types/index.d.ts` | `requests`, `totals`, `ledger`, `view`, `days`, `stats` |
+| State contract | `types/index.d.ts` | `requests`, `totals`, `ledger`, `view`, `days`, `stats`, `compact` |
 | Tests | `hooks/*.test.ts(x)` | Run with `claude plugin test plugins/session-cost` |
 | Icon | `.claude-plugin/icon.png` | The 1024×1024 plugin directory listing icon, also drawn on the landing page |
 
-The pane shows two costs per request: its share of the `/cost` total, which always adds up to `/cost`, and an estimate from the price table. Cross-session history lives in the plugin's store under `session:<id>` keys, pruned after `historyDays`. The pane's header shows the installed version, read from the plugin's own `.claude-plugin/plugin.json` through `$.fs.read`. The mod makes no network request: the update check and its Version view were removed in 0.4.4.
+The pane shows two costs per request: its share of the `/cost` total, which always adds up to `/cost`, and an estimate from the price table. Cross-session history lives in the plugin's store under `session:<id>` keys, pruned after `historyDays`. The pane's header shows the installed version, read from the plugin's own `.claude-plugin/plugin.json` through `$.fs.read`. The mod makes no network request of its own: the update check and its Version view were removed in 0.4.4.
+
+With the `compact` option, a compaction started from the tab or the command runs the built-in `/compact` through `$.command.run`, because a mod's own `$.session.compact()` passes its own hooks by. The mod's `session.compact` hook then either lets the engine compact (the session's model) or answers with a summary it asked another model for through `$.model.complete`. A compaction the mod did not start passes through and is only recorded.
 
 ## prompt-coach
 

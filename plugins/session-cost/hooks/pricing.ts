@@ -12,7 +12,14 @@ export type Price = {
 }
 
 /** Input/output list prices; cache prices where they differ from the usual ratios. */
-type Seed = { input: number; output: number; cacheRead?: number; cacheWrite?: number }
+type Seed = {
+  input: number
+  output: number
+  cacheRead?: number
+  cacheWrite?: number
+  /** A higher rate for requests whose prompt is over `over` tokens; cache prices keep their ratios. */
+  long?: { over: number; input: number; output: number }
+}
 
 /**
  * Anthropic first-party list prices (claude-api skill table, cached 2026-11-03).
@@ -35,7 +42,7 @@ const SEEDS: Record<string, Seed> = {
   'claude-sonnet-5': { input: 2, output: 10 },
   'claude-sonnet-4-6': { input: 3, output: 15 },
   'claude-sonnet-4-5': { input: 3, output: 15 },
-  'claude-haiku-5-5': { input: 0.1, output: 0.5 },
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, long: { over: 100_000, input: 0.5, output: 2.5 } },
   'claude-haiku-4-5': { input: 1, output: 5 },
 }
 
@@ -55,11 +62,13 @@ export function normalizeModel(model: string): string {
   return id
 }
 
-export function priceOf(model: string): Price | null {
+function seedOf(model: string): Seed | undefined {
   const id = normalizeModel(model)
   const key = PREFIXES.find(p => id === p || id.startsWith(p + '-'))
-  const s = key ? SEEDS[key] : undefined
-  if (!s) return null
+  return key ? SEEDS[key] : undefined
+}
+
+function priceFrom(s: Seed): Price {
   return {
     input: s.input,
     output: s.output,
@@ -69,12 +78,29 @@ export function priceOf(model: string): Price | null {
   }
 }
 
+/** The model's base price; null for a model the table does not know. */
+export function priceOf(model: string): Price | null {
+  const s = seedOf(model)
+  return s ? priceFrom(s) : null
+}
+
+/**
+ * The price of one request whose prompt (input, cache read and cache write together) is
+ * `promptTokens`: the base price, or the model's long-prompt rate past its limit.
+ */
+export function priceFor(model: string, promptTokens: number): Price | null {
+  const s = seedOf(model)
+  if (!s) return null
+  return s.long && promptTokens > s.long.over ? priceFrom({ input: s.long.input, output: s.long.output }) : priceFrom(s)
+}
+
 /**
  * Estimated USD for one request; null when the model has no price. Cache writes are
- * priced at the 5-minute rate unless `cacheWrite1h` says how many were 1-hour.
+ * priced at the 5-minute rate unless `cacheWrite1h` says how many were 1-hour, and a
+ * prompt past the model's long-prompt limit at that rate.
  */
 export function estimate(model: string, t: Tokens & { cacheWrite1h?: number }): number | null {
-  const p = priceOf(model)
+  const p = priceFor(model, t.input + t.cacheRead + t.cacheWrite)
   if (!p) return null
   const oneHour = Math.min(t.cacheWrite1h ?? 0, t.cacheWrite)
   const writes = (t.cacheWrite - oneHour) * p.cacheWrite + oneHour * p.cacheWrite1h

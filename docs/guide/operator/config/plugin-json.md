@@ -29,7 +29,7 @@ Claude Code discovers `skills/`, `agents/`, `hooks/` and `commands/` by director
 | Field | Meaning | Shipped use |
 |---|---|---|
 | `types` | Path to the state contract, a `.d.ts` that declares every value the mod keeps in `$.state`. `claude plugin validate` holds the module to it | All four mods: `./types/index.d.ts` |
-| `userConfig` | Options the user sets in `/config`. Each field has a `type` (`boolean`, `number` or `string`), a `title`, a `description` and a `default`; a `string` field may list `options`, which makes it a picker | plan-progress (2 fields), session-cost (7), prompt-coach (4), memors-hooks |
+| `userConfig` | Options the user sets in `/config`. Each field has a `type` (`boolean`, `number` or `string`), a `title`, a `description` and a `default`; a `string` field may list `options`, which makes it a picker | plan-progress (2 fields), session-cost (9), prompt-coach (4), memors-hooks |
 | `dependencies` | Other plugins whose additions to `$` this mod uses; their type contracts are laid beside the mod | none |
 | `engines["claude-code"]` | The range of Claude Code versions the mod runs on. Outside it the plugin is off | none |
 

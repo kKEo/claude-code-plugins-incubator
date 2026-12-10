@@ -35,7 +35,7 @@ const BAND = {
 
 /** The engine beneath the plugin: a /cost ledger the test moves, panes, store and clock. */
 function engine(on: On, store: Record<string, unknown> = {}) {
-  const state = { usd: 0.5, open: false, id: 'sess-1', stepMs: [] as number[], stepTools: [] as string[][], stepCache: [] as { read: number; write: number }[], now: 1_800_000_000_000 }
+  const state = { usd: 0.5, open: false, id: 'sess-1', stepMs: [] as number[], stepTools: [] as string[][], stepCache: [] as { read: number; write: number }[], now: 1_800_000_000_000, usage: {} as Record<string, unknown>, toasts: [] as string[] }
   const clock = mock.clock(on, { now: 1_800_000_000_000 })
   mock.store(on, store)
   on('command.register', () => ({ value: { command: 'session-cost' } }))
@@ -43,10 +43,12 @@ function engine(on: On, store: Record<string, unknown> = {}) {
   on('ui.close', () => { state.open = false; return { value: undefined } })
   on('ui.panes', () => ({ value: state.open ? [{ id: 'session-cost', title: 'Session cost', isShown: true, isFocused: false, isPlaced: true }] : [] }))
   on('ui.status', () => ({ value: undefined }))
+  on('ui.toast', (_, e) => { state.toasts.push(String((e as { text?: unknown }).text ?? '')); return { value: undefined } })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.id', () => ({ value: state.id }))
   on('session.model', () => ({ value: 'claude-opus-5-5' }))
-  on('session.usage', () => ({ value: { startedAt: 0, rateLimits: [], cost: { usd: state.usd } } as never }))
+  // A test adds what the engine reports beside the cost (context, promptCache).
+  on('session.usage', () => ({ value: { startedAt: 0, rateLimits: [], cost: { usd: state.usd }, ...state.usage } as never }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
   // The engine's own band beneath the plugin: empty.
   on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
@@ -485,5 +487,152 @@ test('with stats on, the Stats tab profiles cost, cache TTL, idle gaps and reque
   expect((await run($, 'reset')).text).toMatch(/cleared/)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /Stats gather from the next request/ })).toBeDefined()
+  await ui.unmount()
+})
+
+/** A session with a 300k-token conversation on Opus 5.5, its cache warm for another 41 minutes. */
+function bigSession($: Engine, on: On, cache: { isWarm: boolean } = { isWarm: true }) {
+  const made = engine(on)
+  // The built-in /compact, as the mod runs it: the engine's own compaction, heard by every hook.
+  on('command.run', { command: 'compact' }, async (_, e) => {
+    const messages = [{ role: 'user', text: 'fix the bug', toolUses: [] }, { role: 'assistant', text: 'fixed', toolUses: [] }]
+    const ran = await $.session.compact({ trigger: 'manual', messages, ...(e.args === '' ? {} : { instructions: e.args }) } as never)
+    return { text: ran.messages === undefined ? ran.skip : 'Compacted.' }
+  })
+  const calls = { core: 0, asked: [] as Array<{ model?: string; from?: unknown; prompt: unknown }>, reply: 'The summary.' as string | null }
+  made.state.usage = {
+    context: { tokens: 300_000, window: 1_000_000, percent: 30 },
+    promptCache: { isWarm: cache.isWarm, ttl: '1h', ...(cache.isWarm ? { expiresAt: 1_800_000_000_000 + 41 * 60_000 } : {}) },
+  }
+  on('session.compact', (_, e) => {
+    calls.core += 1
+    return {
+      messages: [{ role: 'user' as const, text: 'core summary', toolUses: [] }, ...(e.messages ?? []).slice(-1)],
+      tokensBefore: 300_000,
+      tokensAfter: 36_000,
+      usage: { input_tokens: 500, output_tokens: 6000, cache_read_input_tokens: 300_000, cache_creation_input_tokens: 0 },
+    }
+  })
+  on('model.complete', (_, e) => {
+    const asked = e as unknown as { model?: string; from?: unknown; prompt: unknown }
+    calls.asked.push({ model: asked.model, from: asked.from, prompt: asked.prompt })
+    made.state.usd += 0.165
+    const usage = { input_tokens: 300_000, output_tokens: 6000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+    return calls.reply === null
+      ? ({ value: { isAnswered: false, reason: 'api-error', status: 529, error: 'overloaded', usage } } as never)
+      : ({ value: { isAnswered: true, text: calls.reply, usage, model: 'claude-haiku-5-5' } } as never)
+  })
+  return { ...made, calls }
+}
+
+test('with compact off there is no Compact tab and the command says how to turn it on', async ($, on) => {
+  bigSession($, on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  expect((await run($, 'compact')).text).toMatch(/compaction is off/)
+  expect((await run($, 'compact haiku')).text).toMatch(/compaction is off/)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Button', key: 'view:compact' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the Compact tab predicts compacting and switching for each model', { options: { compact: true } }, async ($, on) => {
+  bigSession($, on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await $.turn.complete({ turnId: 'turn-1', answer: 'done', durationMs: 10, isAborted: false, reason: 'answer' })
+  expect((await run($, 'compact')).text).toMatch(/compact view/)
+
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    // The one request's prompt (1200 + 40k + 2000) is the base; the summary defaults to 5k.
+    expect((await ui.find({ type: 'Text', text: /^Context/ }))?.text).toMatch(/Context 300k of 1M · base ~43\.2k · after ~48\.2k/)
+    expect(await ui.find({ type: 'Text', text: /cache warm · 1h · 41m left/ })).toBeDefined()
+    // Opus 5.5 from its cache: 300k × $0.20 + 5k × $20; Haiku 5.5 uncached past 100K: 300k × $0.50 + 5k × $2.50.
+    expect((await ui.find({ type: 'Text', text: /session model, reads its cache/ }))?.text).toMatch(/\$0\.160/)
+    const uncached = await ui.findAll({ type: 'Text', text: /reads the conversation uncached/ })
+    expect(uncached.map(x => x.text.trim().split(/\s+/)[0]).filter(x => x?.startsWith('$'))).toEqual(['$0.163', '$0.650'])
+    // Sonnet 5.5 at the 1-hour write rate ($4): 300k now, 48.2k after; net of compacting on Opus.
+    const sonnet = (await ui.find({ type: 'Text', text: /^sonnet-5-5 +\$/ }))?.text
+    expect(sonnet).toMatch(/\$1\.200\s+\$0\.193\s+\+\$0\.847/)
+    expect((await ui.find({ type: 'Text', text: /^opus-5-5 +\$/ }))?.text).toMatch(/current/)
+    expect((await ui.find({ type: 'Button', key: 'compact:run' }))?.text).toMatch(/Compact with opus-5-5/)
+
+    await ui.press({ key: 'compact:model:claude-haiku-5-5' })
+    expect((await ui.find({ type: 'Button', key: 'compact:run' }))?.text).toMatch(/Compact with haiku-5-5/)
+    expect(await ui.find({ type: 'Text', text: /sends the conversation to haiku-5-5/ })).toBeDefined()
+    await ui.press({ key: 'compact:model:claude-opus-5-5' })
+    await ui.unmount()
+  }
+})
+
+test('compacting with the session model leaves it to the engine and records its usage', { options: { compact: true } }, async ($, on) => {
+  const { calls, clock, state } = bigSession($, on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  expect((await run($, 'compact opus')).text).toMatch(/compacting with opus/)
+  await clock.set(1_800_000_000_000 + 100)
+  expect(state.toasts.at(-1)).toMatch(/compacted with opus/)
+  expect(calls.core).toBe(1)
+  expect(calls.asked).toEqual([])
+
+  await run($, 'compact')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /^Last:/ }))?.text).toMatch(/with opus-5-5 · est \$0\.182 · 300k → 36k tok/)
+  await ui.press({ key: 'view:requests' })
+  expect((await ui.find({ type: 'Text', text: /^#2 / }))?.text).toMatch(/opus-5-5 compact/)
+  await ui.unmount()
+})
+
+test('compacting with another model has the mod write the summary and prices the row on that model', { options: { compact: true } }, async ($, on) => {
+  const { calls, clock, state } = bigSession($, on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await run($, 'compact claude-haiku-5-5 keep the plan')
+  await clock.set(1_800_000_000_000 + 100)
+  expect(state.toasts.at(-1)).toMatch(/compacted with haiku-5-5/)
+  expect(calls.core).toBe(0)
+  expect(calls.asked.length).toBe(1)
+  expect(calls.asked[0]?.model).toBe('claude-haiku-5-5')
+  expect(String(calls.asked[0]?.prompt)).toMatch(/Additional instructions from the user: keep the plan/)
+
+  await run($, 'requests')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const row = await ui.find({ type: 'Text', text: /^#2 / })
+  expect(row?.text).toMatch(/haiku-5-5 compact/)
+  // 300k × $0.50 + 6k × $2.50 per million, and the same from the ledger.
+  expect(await ui.find({ type: 'Text', text: /\$0\.165 \/ est \$0\.165/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a model that does not answer leaves the conversation alone and says what to do', { options: { compact: true } }, async ($, on) => {
+  const { calls, clock, state } = bigSession($, on)
+  calls.reply = null
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await run($, 'compact claude-haiku-5-5')
+  await clock.set(1_800_000_000_000 + 100)
+  expect(state.toasts.at(-1)).toMatch(/not compacted\. haiku-5-5 wrote no summary: try again, or compact with the session's model\. \(api-error 529\)/)
+  expect(calls.core).toBe(0)
+
+  await run($, 'compact')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /wrote no summary/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^Last:/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('the Compact button compacts with the picked model', { options: { compact: true } }, async ($, on) => {
+  const { calls } = bigSession($, on, { isWarm: false })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await step($, 0)
+  await run($, 'compact')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  // A cold cache: Opus 5.5 re-writes 300k at the 1-hour rate ($8) and adds 5k of output.
+  expect((await ui.find({ type: 'Text', text: /session model, cache cold/ }))?.text).toMatch(/\$2\.500/)
+  await ui.press({ key: 'compact:model:claude-haiku-5-5' })
+  await ui.press({ key: 'compact:run' })
+  expect(calls.asked.map(a => a.model)).toEqual(['claude-haiku-5-5'])
+  expect((await ui.find({ type: 'Text', text: /^Last:/ }))?.text).toMatch(/with haiku-5-5/)
   await ui.unmount()
 })

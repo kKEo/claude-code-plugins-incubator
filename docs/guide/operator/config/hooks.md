@@ -51,7 +51,7 @@ Instead of shell commands keyed by event, the module adds function hooks to engi
 | Mod | Events hooked | Engine calls | Registers |
 |---|---|---|---|
 | plan-progress | `session.start`, `command.run`, `tool.call` (seven matchers, among them `ExitPlanMode`, `TaskCreate`, `TaskUpdate` and its own tool), `prompt.attachment`, `ui.render` | `$.fs` to read the plan file, `$.env`, `$.ui.open`, `$.ui.status` | `/plan-progress`; the tool `mcp__plan-progress__mark_step`, which the model calls to mark plan steps |
-| session-cost | `session.start`, `turn.step`, `session.compact`, `turn.complete`, `session.end`, `command.run`, `ui.render` (pane and band) | `$.session.usage` for the `/cost` ledger, `$.store` for history, `$.fs.read` for its own manifest and, with `cacheTtlSplit`, the transcript files, `$.ui.status` | `/session-cost`. No tool |
+| session-cost | `session.start`, `turn.step`, `session.compact`, `turn.complete`, `session.end`, `command.run`, `ui.render` (pane and band) | `$.session.usage` for the `/cost` ledger, `$.store` for history, `$.fs.read` for its own manifest and, with `cacheTtlSplit`, the transcript files, `$.ui.status`; with `compact`, `$.command.run` to start `/compact`, `$.model.complete` to have another model write the summary, `$.clock.after`, `$.ui.toast` | `/session-cost`. No tool |
 | prompt-coach | `session.start`, `prompt.submit`, `command.run`, `ui.render` | `$.model.complete` to check a prompt's language, `$.store` for the corpus, `$.clock.after`, `$.ui.toast` | `/prompt-coach`. No tool |
 | instances-monitor | `session.start`, `command.run`, `ui.render` | `$.clock.every`, `$.fs.list` and `$.fs.read` on `~/.claude/sessions`, `$.process.run` for `ps`, `$.ui.log` | `/instances`. No tool |
 

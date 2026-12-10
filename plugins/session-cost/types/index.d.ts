@@ -81,7 +81,29 @@ export type Ledger = {
 }
 
 /** The pane's tab; `days` is a view an older version kept, now shown as History. */
-export type CostView = 'requests' | 'models' | 'history' | 'stats' | 'days'
+export type CostView = 'requests' | 'models' | 'history' | 'stats' | 'compact' | 'days'
+
+/** The Compact tab's own state, kept while the `compact` setting is on. */
+export type CompactState = {
+  /** The model picked to write the summary; absent, the session's own. */
+  model?: string
+  /**
+   * The smallest prompt a main-thread request had: what a compaction leaves besides
+   * its summary (system prompt, tools, memory). Absent before the first request.
+   */
+  baseTokens?: number
+  /** The last compaction started from the tab or the command. */
+  last?: {
+    at: number
+    model: string
+    /** The summarizer request's estimate; null for an unpriced model or when its usage is unknown. */
+    usd: number | null
+    tokensBefore?: number
+    tokensAfter?: number
+  }
+  /** Why the last attempt did not compact, with what to do; absent after one that did. */
+  note?: string
+}
 
 /** Estimated USD of one bucket of a request's tokens. */
 export type CostParts = {
@@ -168,6 +190,7 @@ declare module 'claude-code' {
       view: CostView
       days: DayMap
       stats: SessionStats
+      compact: CompactState
     }
   }
 }

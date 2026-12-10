@@ -4,7 +4,7 @@ function near(a: number | null | undefined, b: number, eps = 1e-9): boolean {
   return typeof a === 'number' && Math.abs(a - b) < eps
 }
 
-import { estimate, normalizeModel, priceOf } from './pricing'
+import { estimate, normalizeModel, priceFor, priceOf } from './pricing'
 import { count, shortModel, usd } from './format'
 
 test('model ids are matched after stripping provider prefixes, dates and the context tag', async () => {
@@ -50,4 +50,14 @@ test('numbers and dollars are compact', async () => {
   expect(usd(0.00312)).toBe('$0.0031')
   expect(usd(1.2345)).toBe('$1.234')
   expect(usd(null)).toBe('?')
+})
+
+test('Haiku 5.5 takes its long-prompt rate once the prompt passes 100K tokens', async () => {
+  expect(priceFor('claude-haiku-5-5', 100_000)?.input).toBe(0.1)
+  expect(priceFor('claude-haiku-5-5', 100_001)?.input).toBe(0.5)
+  expect(priceFor('claude-haiku-5-5', 100_001)?.output).toBe(2.5)
+  expect(near(priceFor('claude-haiku-5-5', 100_001)?.cacheRead, 0.05)).toBe(true)
+  expect(priceFor('claude-opus-5-5', 900_000)?.input).toBe(4)
+  // 300k uncached input and 5k output: 300k × $0.50 + 5k × $2.50 per million.
+  expect(near(estimate('claude-haiku-5-5', { input: 300_000, output: 5000, cacheRead: 0, cacheWrite: 0 }), 0.1625)).toBe(true)
 })

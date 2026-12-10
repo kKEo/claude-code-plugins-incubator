@@ -37,7 +37,7 @@ The argument is the installation scope: `user` (the default, every project of th
 5. **Report**, in a few lines:
    - what happened: installed or updated, the version, the scope, and whether the marketplace was added;
    - what the user does next, since a skill cannot type slash commands: `/reload-plugins` to load the mod into this session, then `/session-cost` to open the pane;
-   - that the options (status line, chip above the prompt, History days, cache TTL split, Stats tab) are in `/config`, under the plugin.
+   - that the options (status line, chip above the prompt, History days, cache TTL split, Stats tab, Compact tab) are in `/config`, under the plugin.
 
 ## When a command fails
 

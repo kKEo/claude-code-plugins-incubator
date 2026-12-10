@@ -1,6 +1,6 @@
 {
   "name": "session-cost",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "A pane listing every model request of the session with its tokens and cost, beside the session totals and history",
   "author": {
     "name": "Krzysztof Maziarz"
@@ -67,6 +67,18 @@
       "title": "Stats tab",
       "description": "Gather a usage profile of the session (cost breakdown, cache TTL, idle gaps, request profile) and show it in a Stats tab",
       "default": false
+    },
+    "compact": {
+      "type": "boolean",
+      "title": "Compact tab",
+      "description": "Show a Compact tab that predicts what compacting and switching models cost, and compacts with the model you pick; with another model than the session's, the mod sends the conversation to it",
+      "default": false
+    },
+    "compactModels": {
+      "type": "string",
+      "title": "Compact models",
+      "description": "The models the Compact tab offers beside the session's own, as ids or aliases separated by commas",
+      "default": "claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5"
     }
   }
 }

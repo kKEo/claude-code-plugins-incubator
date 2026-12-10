@@ -1,7 +1,8 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, SessionCompactInput, SessionCompactResult } from 'claude-code'
 
-import type { CostParts, CostView, DayMap, RequestKind, RequestRow, SessionSummary, Tokens } from '../types'
+import type { CompactState, CostParts, CostView, DayMap, RequestKind, RequestRow, SessionSummary, Tokens } from '../types'
+import { contextTokens, isSameModel, parseModels, predict, summaryMessage, summaryPrompt, summaryTokens, transcriptText } from './compact'
 import {
   addOtherToDays,
   addRowToDays,
@@ -32,6 +33,13 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const SPLIT_RETRY_MS = 1000
 /** Rows drawn in the Requests view; older ones stay counted in the totals. */
 const DRAWN_ROWS = 300
+/** The cap on a summary the mod asks another model for, in tokens. */
+const SUMMARY_MAX_TOKENS = 16_000
+/** How long that request may take. */
+const SUMMARY_TIMEOUT_MS = 180_000
+/** A command's hook cannot run another command: /compact starts this much after it answered. */
+const COMPACT_DELAY_MS = 50
+const DEFAULT_COMPACT_MODELS = 'claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5'
 
 const requests = atom({ plugin: 'session-cost', key: 'requests' } as const, [] as RequestRow[])
 const totals = atom({ plugin: 'session-cost', key: 'totals' } as const, emptyTotals())
@@ -39,6 +47,7 @@ const ledger = atom({ plugin: 'session-cost', key: 'ledger' } as const, EMPTY_LE
 const view = atom({ plugin: 'session-cost', key: 'view' } as const, 'requests' as CostView)
 const days = atom({ plugin: 'session-cost', key: 'days' } as const, {} as DayMap)
 const stats = atom({ plugin: 'session-cost', key: 'stats' } as const, emptyStats())
+const compact = atom({ plugin: 'session-cost', key: 'compact' } as const, {} as CompactState)
 
 type Engine = EngineInterface
 
@@ -49,6 +58,14 @@ let historyDays = 30
 let isTtlSplitOn = false
 /** Gather the session's usage profile and show the Stats tab. */
 let isStatsOn = false
+/** Show the Compact tab and let it compact with a chosen model. */
+let isCompactOn = false
+/** The `compactModels` setting: the models offered beside the session's own. */
+let compactModels = DEFAULT_COMPACT_MODELS
+/** The compaction the tab or the command started, while it runs: the model to write the summary. */
+let pending: { model: string; instructions?: string } | undefined
+/** What the `session.compact` hook made of that compaction; undefined while it has not heard one. */
+let outcome: { skip?: string } | undefined
 /** The version in this copy's plugin.json: undefined until read, null when it states none. */
 let installed: string | null | undefined
 /** Model requests whose response has not ended yet; the ledger is read when it drops to 0. */
@@ -85,6 +102,11 @@ async function record($: Engine, row: Omit<RequestRow, 'seq' | 'estUsd' | 'ledge
     await update($, days, d => addRowToDays(d ?? {}, full))
     await update($, ledger, old => ({ ...(old ?? EMPTY_LEDGER), pending: [...(old ?? EMPTY_LEDGER).pending, full.seq] }))
     if (isStatsOn) await update($, stats, old => addToStats(old ?? emptyStats(), full, priceOf(full.model)))
+    // The smallest main-thread prompt stands for what a compaction cannot shrink.
+    const prompt = full.input + full.cacheRead + full.cacheWrite
+    if (isCompactOn && full.kind === 'main' && prompt > 0) {
+      await update($, compact, old => (old?.baseTokens !== undefined && old.baseTokens <= prompt ? old : { ...(old ?? {}), baseTokens: prompt }))
+    }
     return full.seq
   })
 }
@@ -163,6 +185,102 @@ async function refreshStatus($: Engine): Promise<void> {
     return
   }
   $.ui.status(`${usd(l?.sessionUsd ?? t.ledgerUsd)} · ${t.requests} req · ${count(tokenSum(t))} tok`)
+}
+
+// ── compaction with a chosen model ───────────────────────────────────────────
+
+/**
+ * Writes the summary with the picked model and hands it up in the transcript's place.
+ * A failure leaves the conversation as it is and says what to do.
+ */
+async function summarizeWith($: Engine, e: SessionCompactInput, job: { model: string; instructions?: string }, startedAt: number): Promise<SessionCompactResult> {
+  const name = shortModel(job.model)
+  const prompt = summaryPrompt(job.instructions ?? e.instructions)
+  const limits = { maxTokens: SUMMARY_MAX_TOKENS, timeoutMs: SUMMARY_TIMEOUT_MS }
+  let reply
+  try {
+    try {
+      // After the conversation itself, as the engine holds it.
+      reply = await $.model.complete({ model: job.model, from: {}, prompt, ...limits })
+    } catch {
+      // Refused in that form: the transcript goes as text.
+      reply = await $.model.complete({ model: job.model, prompt: `${transcriptText(e.messages ?? [])}\n\n${prompt}`, ...limits })
+    }
+  } catch (err) {
+    return { skip: `Session cost could not send the conversation to ${name}. Check the model name in the compactModels setting, or compact with the session's model. (${err instanceof Error ? err.message : String(err)})` }
+  }
+  if (!reply.isAnswered) {
+    const why = reply.reason === 'api-error' ? `api-error ${reply.status ?? ''}`.trim() : reply.reason
+    const advice = reply.reason === 'aborted' ? 'it took too long; try again or pick a faster model' : 'try again, or compact with the session\'s model'
+    return { skip: `${name} wrote no summary: ${advice}. (${why})` }
+  }
+  if (reply.text.trim() === '') return { skip: `${name} wrote an empty summary: try again, or compact with the session's model.` }
+  try {
+    const ended = await $.clock.now()
+    const tokens: Tokens = {
+      input: reply.usage.input_tokens,
+      output: reply.usage.output_tokens,
+      cacheRead: reply.usage.cache_read_input_tokens,
+      cacheWrite: reply.usage.cache_creation_input_tokens,
+    }
+    const model = reply.model ?? job.model
+    await record($, { ...tokens, at: ended, durationMs: ended - startedAt, turnId: 'compact', index: 0, agentId: undefined, kind: 'compact', model, stopReason: null })
+    await update($, compact, old => {
+      const { note: _note, ...kept } = old ?? {}
+      return { ...kept, last: { at: ended, model, usd: estimate(model, tokens), tokensBefore: tokens.input + tokens.cacheRead + tokens.cacheWrite } }
+    })
+    if (inFlight === 0) await settleLedger($)
+  } catch {
+    // Recording is best effort; the summary stands.
+  }
+  return { messages: [{ role: 'user', text: summaryMessage(reply.text), toolUses: [] }] }
+}
+
+/** The hook's word on the compaction just run, read after it (a call, so the compiler does not take it as still unset). */
+function heardOutcome(): { skip?: string } | undefined {
+  return outcome
+}
+
+/**
+ * Compacts the conversation with `model`, from the tab or the command; resolves the line to show.
+ *
+ * It runs the engine's own `/compact`: a `$.session.compact()` of this mod's would pass its
+ * own hooks by, and the `session.compact` hook is where another model's summary is handed up.
+ */
+async function runCompact($: Engine, model: string, instructions?: string): Promise<string> {
+  if (pending) return 'Session cost: a compaction is already running; wait for it to finish.'
+  const name = shortModel(model)
+  pending = { model, ...(instructions === undefined || instructions === '' ? {} : { instructions }) }
+  outcome = undefined
+  let line: string
+  let note: string | undefined
+  try {
+    await $.command.run({ command: 'compact', args: pending.instructions ?? '' })
+    const heard = heardOutcome()
+    if (heard === undefined) {
+      note = `/compact ran, but the compaction did not reach this mod, so ${name} may not have written the summary. Look for a compact row in the Requests tab; if there is none, run /compact yourself.`
+      line = `Session cost: ${note}`
+    } else if (heard.skip !== undefined) {
+      note = heard.skip
+      line = `Session cost: not compacted. ${heard.skip}`
+    } else {
+      line = `Session cost: compacted with ${name}. Switch models with /model when you are ready.`
+    }
+  } catch (err) {
+    note = `Could not compact now: wait for the current turn to finish, then try again. (${err instanceof Error ? err.message : String(err)})`
+    line = `Session cost: ${note}`
+  } finally {
+    pending = undefined
+  }
+  try {
+    await update($, compact, old => {
+      const { note: _note, ...kept } = old ?? {}
+      return note === undefined ? kept : { ...kept, note }
+    })
+  } catch {
+    // The line already says it.
+  }
+  return line
 }
 
 // ── history across sessions ──────────────────────────────────────────────────
@@ -260,6 +378,7 @@ async function reset($: Engine): Promise<void> {
     await update($, totals, () => emptyTotals())
     await update($, days, () => ({}))
     await update($, stats, () => emptyStats())
+    await update($, compact, old => ({ ...(old?.model === undefined ? {} : { model: old.model }), ...(old?.baseTokens === undefined ? {} : { baseTokens: old.baseTokens }) }))
     await update($, ledger, () => ({ lastUsd: now, sessionUsd: now, pending: [], resetUsd: now }))
     // Drop the session's saved summary too, or its pre-reset spend would still count in History.
     try {
@@ -271,12 +390,13 @@ async function reset($: Engine): Promise<void> {
   await refreshStatus($)
 }
 
-const VIEWS: readonly CostView[] = ['requests', 'models', 'history', 'stats']
+const VIEWS: readonly CostView[] = ['requests', 'models', 'history', 'stats', 'compact']
 
 /** The tab to draw for a stored view: an older version's `days` is History, Stats only while it is on. */
 function shownView(v: CostView | undefined): CostView {
   if (v === 'days') return 'history'
   if (v === 'stats' && !isStatsOn) return 'requests'
+  if (v === 'compact' && !isCompactOn) return 'requests'
   return v !== undefined && VIEWS.includes(v) ? v : 'requests'
 }
 
@@ -288,6 +408,10 @@ export const register: Register = (on, options) => {
   historyDays = typeof options.historyDays === 'number' && options.historyDays > 0 ? options.historyDays : 30
   isTtlSplitOn = options.cacheTtlSplit === true
   isStatsOn = options.stats === true
+  isCompactOn = options.compact === true
+  compactModels = typeof options.compactModels === 'string' && options.compactModels.trim() !== '' ? options.compactModels : DEFAULT_COMPACT_MODELS
+  pending = undefined
+  outcome = undefined
   inFlight = 0
   installed = undefined
 
@@ -295,7 +419,7 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: COMMAND,
       description: 'Toggle the pane listing every model request with its tokens and cost',
-      argumentHint: isStatsOn ? '[on|off|requests|models|history|stats|reset]' : '[on|off|requests|models|history|reset]',
+      argumentHint: `[on|off|requests|models|history${isStatsOn ? '|stats' : ''}${isCompactOn ? '|compact [model]' : ''}|reset]`,
     })
     // A session recorded before days were kept: split what its rows still show by day.
     await serial(async () => {
@@ -377,8 +501,26 @@ export const register: Register = (on, options) => {
 
   on('session.compact', async ($, e, next) => {
     const startedAt = await $.clock.now()
+    // A compaction this mod started with another model than the session's: the mod writes the summary.
+    const job = e.agentId === undefined && e.trigger !== 'auto' && e.trigger !== 'precompute' ? pending : undefined
+    if (job && isCompactOn && !isSameModel(job.model, await $.session.model())) {
+      const made = await summarizeWith($, e, job, startedAt)
+      outcome = made.messages === undefined ? { skip: made.skip } : {}
+      return made
+    }
     const ran = await next(e)
+    if (job) outcome = ran.messages === undefined ? { skip: ran.skip } : {}
     try {
+      if (job && ran.messages !== undefined) {
+        const at = await $.clock.now()
+        const model = await $.session.model()
+        const u = ran.usage
+        const usd = u ? estimate(model, { input: u.input_tokens, output: u.output_tokens, cacheRead: u.cache_read_input_tokens, cacheWrite: u.cache_creation_input_tokens }) : null
+        await update($, compact, old => {
+          const { note: _note, ...kept } = old ?? {}
+          return { ...kept, last: { at, model, usd, ...(ran.tokensBefore === undefined ? {} : { tokensBefore: ran.tokensBefore }), ...(ran.tokensAfter === undefined ? {} : { tokensAfter: ran.tokensAfter }) } }
+        })
+      }
       if (ran.messages !== undefined && ran.usage) {
         const ended = await $.clock.now()
         await record($, {
@@ -419,6 +561,8 @@ export const register: Register = (on, options) => {
         await update($, totals, () => emptyTotals())
         await update($, days, () => ({}))
         await update($, stats, () => emptyStats())
+        // A new conversation has its own base; the picked model stays.
+        await update($, compact, old => (old?.model === undefined ? {} : { model: old.model }))
         await update($, ledger, () => EMPTY_LEDGER)
       })
       $.ui.status(undefined)
@@ -427,7 +571,27 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'session-cost' }, async ($, e) => {
-    const arg = e.args.trim().toLowerCase()
+    const raw = e.args.trim()
+    const [word = '', picked = '', ...rest] = raw.split(/\s+/)
+    if (word.toLowerCase() === 'compact') {
+      if (!isCompactOn) return { text: 'Session cost: compaction is off; turn on the plugin’s `compact` setting in /config.' }
+      if (picked !== '') {
+        // A command cannot be run from inside this hook, so /compact follows right after the reply.
+        $.clock.after(COMPACT_DELAY_MS, async () => {
+          const line = await runCompact($, picked, rest.join(' '))
+          try {
+            $.ui.toast(line)
+          } catch {
+            // The Compact tab holds the outcome too.
+          }
+        })
+        return { text: `Session cost: compacting with ${shortModel(picked)}; a notice and the Compact tab say how it went.` }
+      }
+      await update($, view, () => 'compact')
+      const opened = await $.ui.open({ id: PANE, title: TITLE })
+      return { text: opened.isPlaced ? 'Session cost pane: compact view.' : `Session cost pane waits for a wider terminal (${opened.reason}).` }
+    }
+    const arg = raw.toLowerCase()
     if (arg === 'off' || arg === 'close' || arg === 'hide') {
       if (await isOpen($)) await $.ui.close({ id: PANE })
       return { text: 'Session cost pane closed.' }
@@ -439,7 +603,7 @@ export const register: Register = (on, options) => {
     if (arg === 'stats' && !isStatsOn) {
       return { text: 'Session cost: stats are off; turn on the plugin’s `stats` setting in /config.' }
     }
-    if ((VIEWS as readonly string[]).includes(arg) || arg === 'days') {
+    if ((arg !== 'compact' && (VIEWS as readonly string[]).includes(arg)) || arg === 'days') {
       const target: CostView = arg === 'days' ? 'history' : (arg as CostView)
       await update($, view, () => target)
       const opened = await $.ui.open({ id: PANE, title: TITLE })
@@ -450,7 +614,7 @@ export const register: Register = (on, options) => {
       return { text: opened.isPlaced ? 'Session cost pane opened.' : `Session cost pane waits for a wider terminal (${opened.reason}).` }
     }
     if (arg !== '' && arg !== 'toggle') {
-      return { text: `Unknown argument "${arg}". Use: on, off, requests, models, history${isStatsOn ? ', stats' : ''} or reset.` }
+      return { text: `Unknown argument "${arg}". Use: on, off, requests, models, history${isStatsOn ? ', stats' : ''}${isCompactOn ? ', compact' : ''} or reset.` }
     }
     return { text: await toggle($) }
   }).catch(async () => ({ text: 'Session cost: the command failed; see the debug log.' }))
@@ -492,7 +656,7 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
-    const [rows, t0, l, v, d0, version, st] = await Promise.all([read($, requests), read($, totals), read($, ledger), read($, view), read($, days), installedVersion($), isStatsOn ? read($, stats) : undefined])
+    const [rows, t0, l, v, d0, version, st, cs] = await Promise.all([read($, requests), read($, totals), read($, ledger), read($, view), read($, days), installedVersion($), isStatsOn ? read($, stats) : undefined, isCompactOn ? read($, compact) : undefined])
     const sessionDays = d0 ?? {}
     const t = t0 ?? emptyTotals()
     // A view kept by an older version falls back: the removed Version tab to Requests, Days to History.
@@ -501,20 +665,35 @@ export const register: Register = (on, options) => {
     const unattributed = sessionUsd - t.ledgerUsd
 
     const tabs = (
-      <Box flexDirection="row" gap={1}>
-        <Button key="view:requests" hotkey="r" variant={mode === 'requests' ? 'primary' : 'secondary'} onPress={() => update($, view, () => 'requests')}>
-          Requests
-        </Button>
-        <Button key="view:models" hotkey="m" variant={mode === 'models' ? 'primary' : 'secondary'} onPress={() => update($, view, () => 'models')}>
-          Models
-        </Button>
-        <Button key="view:history" hotkey="h" variant={mode === 'history' ? 'primary' : 'secondary'} onPress={() => update($, view, () => 'history')}>
-          History
-        </Button>
-        {isStatsOn ? (
-          <Button key="view:stats" hotkey="s" variant={mode === 'stats' ? 'primary' : 'secondary'} onPress={() => update($, view, () => 'stats')}>
-            Stats
+      <Box flexDirection="row" flexWrap="wrap" gap={1}>
+        <Box flexShrink={0}>
+          <Button key="view:requests" hotkey="r" variant={mode === 'requests' ? 'primary' : 'secondary'} onPress={() => update($, view, () => 'requests')}>
+            Requests
           </Button>
+        </Box>
+        <Box flexShrink={0}>
+          <Button key="view:models" hotkey="m" variant={mode === 'models' ? 'primary' : 'secondary'} onPress={() => update($, view, () => 'models')}>
+            Models
+          </Button>
+        </Box>
+        <Box flexShrink={0}>
+          <Button key="view:history" hotkey="h" variant={mode === 'history' ? 'primary' : 'secondary'} onPress={() => update($, view, () => 'history')}>
+            History
+          </Button>
+        </Box>
+        {isStatsOn ? (
+          <Box flexShrink={0}>
+            <Button key="view:stats" hotkey="s" variant={mode === 'stats' ? 'primary' : 'secondary'} onPress={() => update($, view, () => 'stats')}>
+              Stats
+            </Button>
+          </Box>
+        ) : null}
+        {isCompactOn ? (
+          <Box flexShrink={0}>
+            <Button key="view:compact" hotkey="c" variant={mode === 'compact' ? 'primary' : 'secondary'} onPress={() => update($, view, () => 'compact')}>
+              Compact
+            </Button>
+          </Box>
         ) : null}
       </Box>
     )
@@ -703,6 +882,99 @@ export const register: Register = (on, options) => {
                   {'  '}tools {sum.topTools.map(([name, n]) => `${toolList([name])} ${n}`).join(' · ')}
                 </Text>
               ) : null}
+            </Box>
+          </Box>
+        )
+    } else if (mode === 'compact') {
+      const state = cs ?? {}
+      const now = await $.clock.now()
+      const sessionModel = await $.session.model()
+      let usage
+      try {
+        usage = await $.session.usage()
+      } catch {
+        usage = undefined
+      }
+      const cache = usage?.promptCache
+      const candidates = parseModels(compactModels, sessionModel)
+      const chosen = candidates.find(m => state.model !== undefined && isSameModel(m, state.model)) ?? sessionModel
+      const summary = summaryTokens(rows ?? [])
+      const context = contextTokens(usage?.context?.tokens ?? cache?.recacheTokens, rows ?? [], state.baseTokens ?? 0, state.last?.tokensAfter)
+      const base = Math.min(state.baseTokens ?? context, context)
+      const ttl = cache?.ttl ?? '5m'
+      const isWarm = cache?.isWarm === true
+      const predictions = predict({ context, base, summary, sessionModel, isWarm, ttl, candidates })
+      const picked = predictions.find(p => p.model === chosen)
+      const left = cache?.expiresAt !== undefined && cache.expiresAt > now ? ` · ${Math.ceil((cache.expiresAt - now) / 60_000)}m left` : ''
+      const window = usage?.context?.window
+      const nameWidth = Math.min(18, Math.max(8, ...candidates.map(m => shortModel(m).length)))
+      body =
+        context === 0 ? (
+          <Text dimColor>No requests yet. The prediction needs the size of the conversation, known after the first request.</Text>
+        ) : (
+          <Box flexDirection="column" gap={1}>
+            <Box key="compact:context" flexDirection="column">
+              <Text tabular>
+                <Text weight="bold">Context</Text> {count(context)}{window ? ` of ${count(window)}` : ''} · base ~{count(base)} · after ~{count(base + summary)}
+              </Text>
+              <Text dimColor>
+                cache {cache === undefined ? 'state unknown, counted as cold' : isWarm ? `warm · ${ttl}${left}` : `cold · ${ttl}`}
+              </Text>
+            </Box>
+            <Box key="compact:with" flexDirection="column">
+              <Text weight="bold">Compact with <Text dimColor>(estimates)</Text></Text>
+              {predictions.map((p, i) => (
+                <Box key={`compact:with:${p.model}`} flexDirection="row" gap={1}>
+                  <Button
+                    key={`compact:model:${p.model}`}
+                    {...(i < 9 ? { hotkey: String(i + 1) } : {})}
+                    variant={p.model === chosen ? 'primary' : 'secondary'}
+                    onPress={() => update($, compact, old => ({ ...(old ?? {}), model: p.model }))}
+                  >
+                    {padEnd(shortModel(p.model), nameWidth)}
+                  </Button>
+                  <Text tabular>
+                    <Text color="success">{padStart(usd(p.compactUsd), 8)}</Text>
+                    <Text dimColor>{p.isSession ? (isWarm ? '  session model, reads its cache' : '  session model, cache cold') : '  reads the conversation uncached'}</Text>
+                  </Text>
+                </Box>
+              ))}
+            </Box>
+            <Box key="compact:switch" flexDirection="column">
+              <Text weight="bold">Switch to <Text dimColor>(first request’s prompt; net of compacting with {shortModel(chosen)})</Text></Text>
+              <Text dimColor tabular>
+                {padEnd('Model', nameWidth)} {padStart('now', 9)} {padStart('after', 9)} {padStart('net', 9)}   per request
+              </Text>
+              {predictions.map(p => {
+                const net = p.switchNowUsd === null || p.switchAfterUsd === null || !picked || picked.compactUsd === null ? null : p.switchNowUsd - p.switchAfterUsd - picked.compactUsd
+                return (
+                  <Text key={`compact:switch:${p.model}`} wrap="truncate-end" tabular>
+                    <Text weight={p.isSession ? 'bold' : undefined}>{padEnd(shortModel(p.model), nameWidth)}</Text> {padStart(usd(p.switchNowUsd), 9)} {padStart(usd(p.switchAfterUsd), 9)}{' '}
+                    <Text color={net === null ? undefined : net >= 0 ? 'success' : 'error'}>{padStart(net === null ? '?' : `${net >= 0 ? '+' : '−'}${usd(Math.abs(net))}`, 9)}</Text>
+                    <Text dimColor>   {usd(p.perRequestNowUsd)} → {usd(p.perRequestAfterUsd)}{p.isSession ? '  current' : ''}</Text>
+                  </Text>
+                )
+              })}
+            </Box>
+            <Box key="compact:act" flexDirection="column">
+              <Box flexDirection="row">
+                <Button key="compact:run" hotkey="x" variant="primary" onPress={() => runCompact($, chosen)}>
+                  Compact with {shortModel(chosen)}
+                </Button>
+              </Box>
+              {state.note !== undefined ? <Text color="warning">{state.note}</Text> : null}
+              {state.last !== undefined ? (
+                <Text dimColor>
+                  Last: {clockTime(state.last.at)} with {shortModel(state.last.model)} · est {usd(state.last.usd)}
+                  {state.last.tokensBefore !== undefined ? ` · ${count(state.last.tokensBefore)}${state.last.tokensAfter !== undefined ? ` → ${count(state.last.tokensAfter)}` : ''} tok` : ''}
+                </Text>
+              ) : null}
+              <Text dimColor>
+                {isSameModel(chosen, sessionModel)
+                  ? 'The session’s model compacts as /compact does.'
+                  : `The mod sends the conversation to ${shortModel(chosen)} and puts its summary in the conversation’s place.`}{' '}
+                Switch afterwards with /model. Token counts are taken as equal on every model.
+              </Text>
             </Box>
           </Box>
         )
